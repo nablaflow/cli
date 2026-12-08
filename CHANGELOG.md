@@ -21,6 +21,7 @@
 ### Fixes
 
   - `v7 batch` shows the rotation of a reusable model's files, instead of showing `none` for rotated files and the identity for files without rotation.
+  - `v7 batch` fails with an error instead of crashing without a terminal, and refuses to start when its output is redirected, instead of drawing its UI into a file or a pipe.
 
 # 1.9.0 - 2026-11-05
 

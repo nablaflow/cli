@@ -43,7 +43,9 @@ use ratatui::{
     },
 };
 use std::{
-    fmt, mem,
+    fmt,
+    io::{self, IsTerminal},
+    mem,
     path::{Path, PathBuf},
     sync::Arc,
     time::Duration,
@@ -151,6 +153,14 @@ pub async fn run<F: Flavor>(
     workspace: WorkspaceLabel,
     root_dir: Option<&Path>,
 ) -> eyre::Result<()> {
+    // NOTE: before loading simulations, which can take a while. Otherwise the UI would be
+    // drawn into a file or a pipe.
+    if !io::stdout().is_terminal() {
+        eyre::bail!(
+            "batch mode is interactive and needs a terminal: run it without redirecting its output"
+        );
+    }
+
     let sims = if let Some(root_dir) = root_dir {
         let sims = sim::many_from_root_dir(&flavor, root_dir).await?;
 
@@ -175,12 +185,27 @@ pub async fn run<F: Flavor>(
         logs,
     );
 
-    let mut terminal = ratatui::init();
+    let mut terminal = init_terminal()?;
     let result = app.run(&mut terminal).await;
 
     ratatui::restore();
 
     result
+}
+
+/// Like [`ratatui::init`], failing instead of panicking, e.g. without a controlling terminal.
+fn init_terminal() -> eyre::Result<DefaultTerminal> {
+    ratatui::try_init().map_err(|err| {
+        // NOTE: undo what was set up before failing. Only when raw mode got enabled, which
+        // comes first, so that nothing is written to a terminal that was never set up.
+        if crossterm::terminal::is_raw_mode_enabled().unwrap_or(false) {
+            let _ = ratatui::try_restore();
+        }
+
+        eyre::Report::new(err).wrap_err(
+            "batch mode is interactive and needs a terminal: failed to set it up",
+        )
+    })
 }
 
 fn refresh_sims_in_background<F: Flavor>(

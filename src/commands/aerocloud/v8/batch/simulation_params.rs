@@ -202,6 +202,10 @@ impl PartV8ParamsFromJson {
             PartSettingsV8Type::Normal => {}
         }
 
+        if self.rolling && self.rotation_model.is_none() {
+            bail!("a rolling part needs `rotation_model`");
+        }
+
         Ok(())
     }
 
@@ -296,6 +300,17 @@ impl FilesParams {
         let mut existing = Vec::with_capacity(files.len());
 
         for params in files {
+            for part in &params.parts {
+                PartV8ParamsFromJson::from(part)
+                    .ensure_is_valid()
+                    .wrap_err_with(|| {
+                        format!(
+                            "invalid settings for part {} of file {}",
+                            part.id, params.id
+                        )
+                    })?;
+            }
+
             let file = client
                 .files_v8_get(&params.id)
                 .await
@@ -538,7 +553,7 @@ mod tests {
     fn parts_are_matched_by_name() {
         let params: FileV8ParamsFromJson = serde_json::from_value(json!({
             "parts": {
-                "wheel": {"rolling": true},
+                "wheel": {"rolling": true, "rotation_model": "RW"},
                 "mesh": {"type": "porous", "darcy_coeff": 1.0, "forchheimer_coeff": 2.0},
             }
         }))
@@ -574,5 +589,19 @@ mod tests {
         }))
         .unwrap();
         assert!(params.ensure_is_valid().is_err());
+
+        let params: FileV8ParamsFromJson = serde_json::from_value(json!({
+            "parts": {"wheel": {"rolling": true}}
+        }))
+        .unwrap();
+        let err = params.ensure_is_valid().unwrap_err();
+        assert!(format!("{err:#}").contains("rotation_model"), "{err:#}");
+
+        // NOTE: the API clears it on parts not rolling.
+        let params: FileV8ParamsFromJson = serde_json::from_value(json!({
+            "parts": {"wheel": {"rotation_model": "RW"}}
+        }))
+        .unwrap();
+        params.ensure_is_valid().unwrap();
     }
 }

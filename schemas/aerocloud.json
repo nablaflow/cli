@@ -144,31 +144,10 @@
             "items": {
               "properties": {
                 "name": {
-                  "$ref": "#/components/schemas/Filename"
+                  "$ref": "#/components/schemas/UploadFilename"
                 },
                 "rotation": {
-                  "default": [
-                    1.0,
-                    0.0,
-                    0.0,
-                    0.0
-                  ],
-                  "description": "Represents a rotation: <a href=\"https://danceswithcode.net/engineeringnotes/quaternions/quaternions.html\">read more</a>",
-                  "example": [
-                    1.0,
-                    0.0,
-                    0.0,
-                    0.0
-                  ],
-                  "items": {
-                    "maximum": 1.0,
-                    "minimum": -1.0,
-                    "type": "number"
-                  },
-                  "maxItems": 4,
-                  "minItems": 4,
-                  "title": "Quaternion",
-                  "type": "array"
+                  "$ref": "#/components/schemas/Quaternion"
                 },
                 "unit": {
                   "$ref": "#/components/schemas/FileUnit"
@@ -185,6 +164,7 @@
             "type": "array"
           },
           "name": {
+            "maxLength": 200,
             "type": "string"
           },
           "reusable": {
@@ -1772,6 +1752,13 @@
         },
         "title": "UpdateProjectV7Params",
         "type": "object"
+      },
+      "UploadFilename": {
+        "example": "model.obj",
+        "maxLength": 200,
+        "pattern": "^[^/]+\\.(obj|stl|jt)$",
+        "title": "UploadFilename",
+        "type": "string"
       },
       "Url": {
         "example": "https://example.com",

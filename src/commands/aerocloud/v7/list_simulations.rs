@@ -144,8 +144,7 @@ fn print_human(project: &ProjectV7, items: &[SimulationV7]) {
             },
             sim.params
                 .boundary_layer_treatment
-                .map(fmt::human_boundary_layer_treatment)
-                .unwrap_or_default()
+                .map_or_default(fmt::human_boundary_layer_treatment)
                 .into(),
             format!("{}", sim.created_at.with_timezone(&Local)),
             link(&sim.browser_url),

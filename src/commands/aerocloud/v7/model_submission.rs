@@ -11,8 +11,8 @@ use crate::{
     aerocloud::{
         ResponseValue, Workspace, new_idempotency_key, retry_failure,
         types::{
-            CreateModelV7Params, CreateSimulationV7Params, Filename, Id, ModelV7,
-            ModelV7FilesItem, SimulationV7, UpdatePartV7Params,
+            CreateModelV7Params, CreateSimulationV7Params, Id, ModelV7,
+            ModelV7FilesItem, SimulationV7, UpdatePartV7Params, UploadFilename,
         },
         v7::V7Client,
     },
@@ -49,7 +49,7 @@ pub struct ModelSpec {
 #[derive(Debug, Clone)]
 pub struct FileSpec {
     pub path: PathBuf,
-    pub filename: Filename,
+    pub filename: UploadFilename,
     pub size: ByteSize,
     pub parts: Vec<(String, UpdatePartV7Params)>,
 }
@@ -199,7 +199,7 @@ impl ModelSubmitter {
     async fn fetch_upload_url(
         &self,
         model_id: &Id,
-        filename: &Filename,
+        filename: &UploadFilename,
     ) -> Result<String, Failure> {
         let model = {
             let _permit = self.api_permits.acquire().await?;
@@ -214,7 +214,7 @@ impl ModelSubmitter {
         let file = model
             .files
             .into_iter()
-            .find(|f| f.name == *filename)
+            .find(|f| f.name.as_str() == filename.as_str())
             .ok_or_else(|| {
                 eyre::eyre!(
                     "file `{}` was not returned from the server",
@@ -240,7 +240,7 @@ impl ModelSubmitter {
         for file in files {
             let returned_file = returned_files
                 .iter()
-                .find(|f| f.name == file.filename)
+                .find(|f| f.name.as_str() == file.filename.as_str())
                 .ok_or_else(|| {
                     eyre::eyre!(
                         "file `{}` was not returned from the server",

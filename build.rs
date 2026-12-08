@@ -1,4 +1,3 @@
-use progenitor::Generator;
 use std::{
     env,
     fs::{self, File},
@@ -19,9 +18,14 @@ fn generate(name: &str) {
 
     let file = File::open(src).unwrap();
     let spec = serde_json::from_reader(file).unwrap();
-    let mut generator = Generator::default();
 
-    let tokens = generator.generate_tokens(&spec).unwrap();
+    let generator = progenitor::Generator::build(
+        &progenitor::GenerationSettings::default(),
+        &spec,
+    )
+    .unwrap();
+
+    let tokens = generator.generate_sdk().into_stream();
     let mut ast = syn::parse2(tokens).unwrap();
     AddClapValueEnum.visit_file_mut(&mut ast);
 

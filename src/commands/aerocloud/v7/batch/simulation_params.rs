@@ -2,7 +2,7 @@ use crate::aerocloud::{
     extra_types::{CreateSimulationV7ParamsFromJson, FileV7ParamsFromJson},
     types::{
         CreateModelV7Params, CreateModelV7ParamsFilesItem,
-        CreateSimulationV7Params, Filename, Id, ModelV7, Url,
+        CreateSimulationV7Params, Filename, Id, ModelV7, UploadFilename, Url,
     },
     v7::V7Client,
 };
@@ -98,9 +98,16 @@ impl ModelParams {
                 )
             })?;
 
-            let Ok(filename) = Filename::try_from(filename) else {
+            // Files that are not geometry (by name pattern) are skipped.
+            if Filename::try_from(filename).is_err() {
                 continue;
-            };
+            }
+
+            // Geometry files must also be acceptable for upload.
+            let filename =
+                UploadFilename::try_from(filename).wrap_err_with(|| {
+                    format!("file `{}` cannot be uploaded", path.display())
+                })?;
 
             let file_params_path = path.with_extension("json");
 
@@ -298,22 +305,23 @@ impl SimulationParams {
             )
     }
 
-    pub fn into_api_create_model_params(self) -> Option<CreateModelV7Params> {
+    pub fn into_api_create_model_params(
+        self,
+    ) -> eyre::Result<CreateModelV7Params> {
         let ModelParams::New { files } = self.model_params else {
-            return None;
+            eyre::bail!("simulation does not define a new model");
         };
 
-        Some(CreateModelV7Params {
-            name: self.params.name.clone(),
+        Ok(CreateModelV7Params {
+            name: self.params.name.as_str().try_into().wrap_err_with(|| {
+                format!("invalid model name `{}`", self.params.name)
+            })?,
             reusable: false,
             files: files
                 .into_iter()
                 .map(|file| CreateModelV7ParamsFilesItem {
                     name: file.filename,
-                    rotation: file
-                        .params
-                        .rotation
-                        .map_or([1.0, 0.0, 0.0, 0.0], |q| q.0),
+                    rotation: file.params.rotation,
                     unit: file.params.unit,
                 })
                 .collect(),
@@ -367,7 +375,7 @@ impl SimulationParams {
 #[derive(Debug, Clone)]
 pub struct FileParams {
     pub path: PathBuf,
-    pub filename: Filename,
+    pub filename: UploadFilename,
     pub size: ByteSize,
     pub params: FileV7ParamsFromJson,
 }

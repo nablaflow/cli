@@ -1,6 +1,7 @@
 #![allow(
     clippy::default_trait_access,
     clippy::doc_markdown,
+    clippy::items_after_statements,
     clippy::match_same_arms,
     clippy::missing_const_for_fn,
     clippy::struct_excessive_bools,

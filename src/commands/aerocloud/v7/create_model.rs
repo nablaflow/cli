@@ -1,7 +1,8 @@
 use crate::{
     aerocloud::types::{
-        CreateModelV7Params, CreateModelV7ParamsFilesItem, FileUnit, Filename,
-        Quaternion, UpdatePartV7Params,
+        CreateModelV7Params, CreateModelV7ParamsFilesItem,
+        CreateModelV7ParamsName, FileUnit, Quaternion, UpdatePartV7Params,
+        UploadFilename,
     },
     args::Args,
     commands::aerocloud::v7::model_submission::{
@@ -20,7 +21,7 @@ use tokio::fs;
 
 #[derive(Debug, serde::Deserialize, Clone)]
 struct CreateModelParams {
-    name: String,
+    name: CreateModelV7ParamsName,
     reusable: bool,
     files: Vec<CreateModelFileParams>,
 }
@@ -33,7 +34,7 @@ struct CreateModelFileParams {
     parts: HashMap<String, UpdatePartV7Params>,
 }
 
-fn filename(path: &Path) -> eyre::Result<Filename> {
+fn filename(path: &Path) -> eyre::Result<UploadFilename> {
     path.file_name()
         .ok_or_else(|| {
             eyre::eyre!("file `{}` does not have a file name", path.display())
@@ -60,9 +61,7 @@ impl TryInto<CreateModelV7Params> for CreateModelParams {
                     Ok(CreateModelV7ParamsFilesItem {
                         name: filename(&file_params.path)?,
                         unit: file_params.unit,
-                        rotation: file_params
-                            .rotation
-                            .map_or([1.0, 0.0, 0.0, 0.0], |q| q.0),
+                        rotation: file_params.rotation,
                     })
                 })
                 .collect::<eyre::Result<_>>()?,

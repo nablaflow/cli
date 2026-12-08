@@ -69,9 +69,7 @@ async fn submit_sim(
         ModelParams::Existing { model } => model.id.clone(),
         ModelParams::New { files } => {
             let spec = ModelSpec {
-                params: sim.clone().into_api_create_model_params().ok_or_else(
-                    || eyre::eyre!("simulation does not define a new model"),
-                )?,
+                params: sim.clone().into_api_create_model_params()?,
                 files: files
                     .iter()
                     .map(|file| FileSpec {

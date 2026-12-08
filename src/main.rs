@@ -26,7 +26,11 @@ async fn main() -> eyre::Result<()> {
     crate::tracing::init(&args).wrap_err("initializing tracing")?;
 
     if !(args.json || args.skip_update_check) {
-        check_for_new_version();
+        // `update-informer` uses `reqwest::blocking`, which owns a tokio runtime
+        // that panics if dropped inside an async context: run it off the runtime.
+        tokio::task::spawn_blocking(check_for_new_version)
+            .await
+            .wrap_err("checking for new version")?;
     }
 
     let result = run(&args).await;

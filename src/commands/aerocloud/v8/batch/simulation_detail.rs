@@ -4,17 +4,19 @@ use crate::{
     aerocloud::{
         fmt,
         types::{
-            FileStatusV8, PartSettingsV8Type, ProjectV8, ProjectV8Mode,
-            QuaternionV8, SimulationMetadataV8,
+            BoundaryLayerTreatmentV8, FileStatusV8, FluidDirsV8, FluidV8,
+            PartSettingsV8Type, ProjectV8, ProjectV8Mode, QuaternionV8,
+            SimulationMetadataV8, SimulationQualityV8, SymmetryV8,
         },
     },
     commands::aerocloud::{
         batch::{
-            STYLE_ACCENT, STYLE_BOLD, STYLE_ERROR, STYLE_WARNING, bool_to_human,
+            STYLE_ACCENT, STYLE_BOLD, STYLE_DIMMED, STYLE_ERROR, STYLE_WARNING,
+            bool_to_human,
         },
         v8::batch::simulation_params::{
             ExistingFile, FilesParams, NewFile, PartV8ParamsFromJson,
-            SimulationParams,
+            SimulationParams, project_has_boundary,
         },
     },
 };
@@ -36,7 +38,7 @@ pub fn lines<'a>(
     }
 
     match project.mode {
-        ProjectV8Mode::Exploration => exploration_lines(sim, lines),
+        ProjectV8Mode::Exploration => exploration_lines(project, sim, lines),
         ProjectV8Mode::Comparison => comparison_lines(project, sim, lines),
     }
 
@@ -68,69 +70,174 @@ fn indented(indent: usize, line: Line<'_>) -> Line<'_> {
     Line::from(spans).style(line.style)
 }
 
-fn exploration_lines<'a>(sim: &'a SimulationParams, lines: &mut Vec<Line<'a>>) {
-    let params = &sim.params;
+/// The settings a simulation runs with, from its params or from its project.
+struct Settings {
+    quality: Option<SimulationQualityV8>,
+    fluid: Option<FluidV8>,
+    fluid_speed: f64,
+    fluid_dirs: FluidDirsV8,
+    boundary: Option<String>,
+    boundary_layer_treatment: Option<BoundaryLayerTreatmentV8>,
+    symmetry: Option<SymmetryV8>,
+}
 
-    lines.push(field("Mode", "exploration"));
-    lines.push(Line::default());
-    lines.push(field("Quality", params.quality().to_string()));
-    lines.push(Line::default());
-    lines.push(field("Fluid", params.fluid().to_string()));
-    lines.push(field("Speed", format!("{} m/s", params.fluid_speed().0)));
-    lines.push(field(
-        "Fluid directions (yaw/pitch)",
-        fmt::human_fluid_dirs_v8(params.fluid_dirs().iter()),
-    ));
-    lines.push(Line::default());
-    lines.push(field(
-        "Boundary",
-        params
-            .boundary
-            .as_ref()
-            .map_or_else(|| "none".into(), fmt::human_boundary_v8),
-    ));
+impl Settings {
+    fn lines(self) -> Vec<Line<'static>> {
+        let mut lines = vec![];
 
-    if let Some(v) = params.boundary_layer_treatment {
+        if let Some(quality) = self.quality {
+            lines.push(field("Quality", quality.to_string()));
+            lines.push(Line::default());
+        }
+
+        if let Some(fluid) = self.fluid {
+            lines.push(field("Fluid", fluid.to_string()));
+        }
+
+        lines.push(field("Speed", format!("{} m/s", self.fluid_speed)));
         lines.push(field(
-            "Boundary layer treatment",
-            fmt::human_boundary_layer_treatment_v8(v),
+            "Fluid directions (yaw/pitch)",
+            fmt::human_fluid_dirs_v8(self.fluid_dirs.iter()),
         ));
-    }
 
-    if let Some(v) = params.symmetry {
-        lines.push(field("Symmetry", v.to_string()));
+        lines.push(Line::default());
+
+        if let Some(boundary) = self.boundary {
+            lines.push(field("Boundary", boundary));
+        }
+
+        if let Some(v) = self.boundary_layer_treatment {
+            lines.push(field(
+                "Boundary layer treatment",
+                fmt::human_boundary_layer_treatment_v8(v),
+            ));
+        }
+
+        if let Some(v) = self.symmetry {
+            lines.push(field("Symmetry", v.to_string()));
+        }
+
+        lines
     }
 }
 
+fn exploration_lines<'a>(
+    project: &'a ProjectV8,
+    sim: &'a SimulationParams,
+    lines: &mut Vec<Line<'a>>,
+) {
+    let params = &sim.params;
+
+    lines.push(field("Mode", "exploration"));
+    lines.push(field("Profile", project.profile.to_string()));
+    lines.push(Line::default());
+
+    // NOTE: with the defaults of the API.
+    lines.extend(
+        Settings {
+            quality: Some(params.quality()),
+            fluid: Some(params.fluid()),
+            fluid_speed: params.fluid_speed().0,
+            fluid_dirs: params.fluid_dirs(),
+            boundary: Some(
+                params
+                    .boundary
+                    .as_ref()
+                    .map_or_else(|| "none".into(), fmt::human_boundary_v8),
+            ),
+            boundary_layer_treatment: Some(
+                params
+                    .boundary_layer_treatment
+                    .unwrap_or(BoundaryLayerTreatmentV8::WallFunctions),
+            ),
+            symmetry: Some(params.symmetry.unwrap_or(SymmetryV8::Off)),
+        }
+        .lines(),
+    );
+}
+
+/// The settings of the project in a box, so that they stand apart from those of the
+/// simulation, which follow.
 fn comparison_lines<'a>(
     project: &'a ProjectV8,
     sim: &'a SimulationParams,
     lines: &mut Vec<Line<'a>>,
 ) {
-    lines.push(field("Mode", "comparison, settings from the project"));
+    lines.push(field("Mode", "comparison"));
+    lines.push(field("Profile", project.profile.to_string()));
 
+    // NOTE: the API returns every setting, defaults included.
     if let Some(settings) = &project.comparison_settings {
         lines.push(Line::default());
-
-        if let Some(quality) = settings.quality {
-            lines.push(field("Quality", quality.to_string()));
-        }
-
-        lines.push(field("Speed", format!("{} m/s", settings.fluid_speed.0)));
-        lines.push(field(
-            "Fluid directions (yaw/pitch)",
-            fmt::human_fluid_dirs_v8(settings.fluid_dirs.iter()),
+        lines.extend(boxed(
+            "Project settings",
+            Settings {
+                quality: settings.quality,
+                fluid: settings.fluid,
+                fluid_speed: settings.fluid_speed.0,
+                fluid_dirs: settings.fluid_dirs.clone(),
+                boundary: settings
+                    .boundary
+                    .as_ref()
+                    .map(fmt::human_boundary_setup_v8),
+                boundary_layer_treatment: settings.boundary_layer_treatment,
+                symmetry: settings.symmetry,
+            }
+            .lines(),
         ));
     }
 
-    lines.push(Line::default());
-    lines.push(field(
-        "Boundary offset",
-        format!(
-            "{} m",
-            sim.params.boundary_offset.as_ref().map_or(0.0, |v| v.0)
-        ),
-    ));
+    // NOTE: only meaningful with a ground or a ceiling.
+    if project_has_boundary(project) != Some(false) {
+        lines.push(Line::default());
+        lines.push(field(
+            "Boundary offset",
+            format!(
+                "{} m",
+                sim.params.boundary_offset.as_ref().map_or(0.0, |v| v.0)
+            ),
+        ));
+    }
+}
+
+/// Draws a box around `content`, as wide as its widest line, with `title` centered on top.
+fn boxed(title: &str, content: Vec<Line<'static>>) -> Vec<Line<'static>> {
+    let title_width = Line::raw(title).width();
+    let width = content
+        .iter()
+        .map(Line::width)
+        .max()
+        .unwrap_or(0)
+        .max(title_width + 2);
+
+    let border = |s: String| Span::styled(s, STYLE_DIMMED);
+
+    let mut lines = Vec::with_capacity(content.len() + 2);
+
+    // NOTE: the title is centered, with at least a dash on each side.
+    let dashes = width - title_width;
+    let left = dashes / 2;
+
+    lines.push(Line::from(vec![
+        border(format!("┌{} ", "─".repeat(left))),
+        Span::styled(title.to_owned(), STYLE_BOLD),
+        border(format!(" {}┐", "─".repeat(dashes - left))),
+    ]));
+
+    for line in content {
+        let padding = width - line.width();
+
+        let mut spans = vec![border("│ ".into())];
+        spans.extend(line.spans);
+        spans.push(Span::raw(" ".repeat(padding)));
+        spans.push(border(" │".into()));
+
+        lines.push(Line::from(spans));
+    }
+
+    lines.push(Line::from(border(format!("└{}┘", "─".repeat(width + 2)))));
+
+    lines
 }
 
 fn new_files<'a>(files: &'a [NewFile], lines: &mut Vec<Line<'a>>) {
@@ -313,4 +420,31 @@ fn human_metadata(metadata: &SimulationMetadataV8) -> String {
             _ => key.clone(),
         })
         .join(" ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Line, boxed, field};
+
+    #[test]
+    fn boxes_are_aligned() {
+        let lines: Vec<String> = boxed(
+            "Title",
+            vec![field("Speed", "30 m/s"), Line::default(), field("A", "°")],
+        )
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+
+        assert_eq!(
+            lines,
+            vec![
+                "┌──── Title ────┐",
+                "│ Speed: 30 m/s │",
+                "│               │",
+                "│ A: °          │",
+                "└───────────────┘",
+            ]
+        );
+    }
 }

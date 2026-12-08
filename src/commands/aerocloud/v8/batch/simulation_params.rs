@@ -1,9 +1,10 @@
 use crate::{
     aerocloud::{
         types::{
-            BoundaryLayerTreatmentV8, BoundaryOffsetV8, BoundaryV8,
-            ComparisonSimulationV8Params, ComparisonSimulationV8ParamsMode,
-            CreateSimulationV8Params, DarcyCoeff, ExplorationSimulationV8Params,
+            BoundaryLayerTreatmentV8, BoundaryOffsetV8, BoundarySetupV8,
+            BoundaryV8, ComparisonSimulationV8Params,
+            ComparisonSimulationV8ParamsMode, CreateSimulationV8Params,
+            DarcyCoeff, ExplorationSimulationV8Params,
             ExplorationSimulationV8ParamsMode, FileUnitV8, FileV8,
             FlowMonitorType, FluidDirV8, FluidDirsV8, FluidSpeed, FluidV8,
             ForchheimerCoef, Id, PartSettingsV8, PartSettingsV8Type, ProjectV8,
@@ -324,6 +325,13 @@ impl FilesParams {
     }
 }
 
+/// Whether a comparison project has a ground or a ceiling, `None` when unknown.
+pub fn project_has_boundary(project: &ProjectV8) -> Option<bool> {
+    let boundary = project.comparison_settings.as_ref()?.boundary.as_ref()?;
+
+    Some(!matches!(boundary, BoundarySetupV8::BoundaryNoneV8(_)))
+}
+
 #[derive(Debug, Clone)]
 pub struct SimulationParams {
     pub params: SimulationV8ParamsFromJson,
@@ -369,6 +377,15 @@ impl SimulationParams {
         let fields = self.params.refused_fields(project.mode);
 
         if fields.is_empty() {
+            if self.params.boundary_offset.is_some()
+                && project_has_boundary(project) == Some(false)
+            {
+                bail!(
+                    "project `{}` has no ground or ceiling.\nRemove `boundary_offset` from `params.json`.",
+                    project.name
+                );
+            }
+
             return Ok(());
         }
 
@@ -440,7 +457,14 @@ mod tests {
     use uuid::Uuid;
 
     fn project(mode: ProjectV8Mode) -> ProjectV8 {
-        serde_json::from_value(json!({
+        project_with(mode, json!(null))
+    }
+
+    fn project_with(
+        mode: ProjectV8Mode,
+        comparison_settings: serde_json::Value,
+    ) -> ProjectV8 {
+        let mut project = json!({
             "id": Uuid::nil(),
             "name": "project",
             "browser_url": "https://example.com",
@@ -450,8 +474,13 @@ mod tests {
             "mode": mode,
             "created_at": "2026-01-01T00:00:00Z",
             "updated_at": "2026-01-01T00:00:00Z",
-        }))
-        .unwrap()
+        });
+
+        if !comparison_settings.is_null() {
+            project["comparison_settings"] = comparison_settings;
+        }
+
+        serde_json::from_value(project).unwrap()
     }
 
     fn sim(params: serde_json::Value) -> SimulationParams {
@@ -529,6 +558,32 @@ mod tests {
                 }
             )
         ));
+    }
+
+    #[test]
+    fn comparison_without_boundary_refuses_boundary_offset() {
+        let settings = |boundary: serde_json::Value| {
+            json!({
+                "fluid_speed": 30.0,
+                "fluid_dirs": [{"yaw": 0.0, "pitch": 0.0}],
+                "boundary": boundary,
+            })
+        };
+        let sim = sim(json!({"boundary_offset": 0.1}));
+
+        let err = sim
+            .check_mode(&project_with(
+                ProjectV8Mode::Comparison,
+                settings(json!({"type": "none"})),
+            ))
+            .unwrap_err();
+        assert!(err.to_string().contains("no ground or ceiling"), "{err}");
+
+        sim.check_mode(&project_with(
+            ProjectV8Mode::Comparison,
+            settings(json!({"type": "ceiling", "condition": "slip"})),
+        ))
+        .unwrap();
     }
 
     #[test]

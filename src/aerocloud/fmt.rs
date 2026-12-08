@@ -1,6 +1,7 @@
 use crate::aerocloud::types::{
     BoundaryConditionV8, BoundaryLayerTreatment, BoundaryLayerTreatmentV8,
-    BoundaryV8, CeilingV8, FileStatusV8, FluidDirV8, GroundV8,
+    BoundarySetupV8, BoundaryV8, CeilingSetupV8, CeilingV8, CeilingV8Type,
+    FileStatusV8, FluidDirV8, GroundSetupV8, GroundV8, GroundV8Type,
     OrganisationApiAccess, SimulationStatus, SimulationStatusV8, Symmetry,
 };
 use itertools::Itertools;
@@ -105,6 +106,32 @@ pub fn human_boundary_v8(v: &BoundaryV8) -> String {
     }
 
     s
+}
+
+/// The boundary of a comparison project, without the offset each simulation sets.
+pub fn human_boundary_setup_v8(v: &BoundarySetupV8) -> String {
+    human_boundary_v8(&match v {
+        BoundarySetupV8::BoundaryNoneV8(none) => {
+            BoundaryV8::BoundaryNoneV8(none.clone())
+        }
+        BoundarySetupV8::GroundSetupV8(GroundSetupV8 {
+            condition,
+            has_tyre_plinth,
+            ..
+        }) => BoundaryV8::GroundV8(GroundV8 {
+            condition: *condition,
+            has_tyre_plinth: *has_tyre_plinth,
+            offset: None,
+            type_: GroundV8Type::Ground,
+        }),
+        BoundarySetupV8::CeilingSetupV8(CeilingSetupV8 { condition, .. }) => {
+            BoundaryV8::CeilingV8(CeilingV8 {
+                condition: *condition,
+                offset: None,
+                type_: CeilingV8Type::Ceiling,
+            })
+        }
+    })
 }
 
 /// E.g. `10°/0°, 20°/5°` as `yaw/pitch`.

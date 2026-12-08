@@ -167,7 +167,11 @@ Follow the instructions and available commands at the bottom of the user interfa
 
 #### Batch mode in AeroCloud v8
 
-`nf aerocloud v8 batch` reads the same folder structure, see [examples/aerocloud/v8/batch](examples/aerocloud/v8/batch):
+`nf aerocloud v8 batch` reads the same folder structure. A folder suits projects of one mode, see the examples:
+
+- [examples/aerocloud/v8/batch/exploration](examples/aerocloud/v8/batch/exploration), for projects in exploration mode.
+- [examples/aerocloud/v8/batch/comparison](examples/aerocloud/v8/batch/comparison), for projects in comparison mode with a ground or a ceiling, like one created with [examples/aerocloud/v8/comparison_settings.json](examples/aerocloud/v8/comparison_settings.json).
+
 
 ```bash
 nf aerocloud v8 batch $directory
@@ -177,7 +181,7 @@ Pass `--draft` to create drafts, which charge no credits until submitted with `n
 
 Each `params.json` takes the params of `nf aerocloud v8 create-simulation` without `mode`, `name`, `project_id` and `files`: the mode comes from the project picked in the UI, the name from the folder.
 In exploration mode, a missing `quality`, `fluid`, `fluid_speed` or `fluid_dirs` defaults to `basic`, `air`, `10` m/s and a single direction with no yaw and no pitch.
-In comparison mode the project sets them: only `boundary_offset` and `metadata` are accepted.
+In comparison mode the project sets them: only `boundary_offset` and `metadata` are accepted, and `boundary_offset` only when the project has a ground or a ceiling.
 
 The JSON file next to each model sets its unit, rotation and parts. Parts are named as in the model, and take the settings of `create-simulation`:
 

@@ -1,0 +1,18 @@
+{
+  "unit": "m",
+  "parts": {
+    "left": {
+      "rolling": true,
+      "rotation_model": "RW"
+    },
+    "right": {
+      "rolling": true,
+      "rotation_model": "RW"
+    },
+    "cube": {
+      "type": "porous",
+      "darcy_coeff": 5.3e-09,
+      "forchheimer_coeff": 13745
+    }
+  }
+}

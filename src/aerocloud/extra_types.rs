@@ -10,9 +10,6 @@ use std::{borrow::Cow, collections::BTreeMap};
 #[derive(serde::Deserialize, Clone, Debug)]
 pub struct CreateSimulationV7ParamsFromJson {
     #[serde(default)]
-    pub name: String,
-
-    #[serde(default)]
     pub revision: Option<String>,
 
     #[serde(default = "default_quality")]

@@ -1,4 +1,4 @@
-//! Creates files, uploading their contents.
+//! Creates files, uploading their contents, and simulations using them.
 //!
 //! Each file goes through: create -> upload parts -> finalise -> wait for preprocessing.
 //!
@@ -9,8 +9,9 @@ use crate::{
     aerocloud::{
         ResponseValue, Workspace, new_idempotency_key, retry_failure,
         types::{
-            CreateFileV8Params, FileStatusV8, FileUnitV8,
-            FileUploadV8PendingPartsItem, FileV8, Id, UploadFilename,
+            CreateFileV8Params, CreateSimulationV8Params, FileStatusV8,
+            FileUnitV8, FileUploadV8PendingPartsItem, FileV8, Id, SimulationV8,
+            UploadFilename,
         },
         v8::V8Client,
     },
@@ -114,6 +115,32 @@ impl FileSubmitter {
         self.finalise(&file.id).await?;
 
         self.wait_for_preprocessing(&file.id).await
+    }
+
+    /// Creates a simulation, a draft when `draft`, otherwise submitted.
+    pub async fn create_simulation(
+        &self,
+        params: &CreateSimulationV8Params,
+        draft: bool,
+    ) -> eyre::Result<SimulationV8> {
+        let idempotency_key = new_idempotency_key();
+
+        retry("creating simulation", API_RETRY_POLICY, || async {
+            let _permit = self.api_permits.acquire().await?;
+
+            if draft {
+                self.api
+                    .simulations_v8_create_draft(&idempotency_key, params)
+                    .await
+            } else {
+                self.api
+                    .simulations_v8_create(&idempotency_key, params)
+                    .await
+            }
+            .map(ResponseValue::into_inner)
+            .map_err(retry_failure)
+        })
+        .await
     }
 
     async fn upload_parts(

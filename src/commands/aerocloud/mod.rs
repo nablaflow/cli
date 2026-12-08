@@ -19,6 +19,7 @@ use clap_stdin::FileOrStdin;
 use color_eyre::eyre::{self, WrapErr};
 use std::path::PathBuf;
 
+pub mod batch;
 pub mod current_token;
 pub mod current_user;
 pub mod org;
@@ -280,8 +281,8 @@ async fn run_v8(
     api_client: V8Client,
     command: &AeroCloudV8Command,
 ) -> eyre::Result<()> {
-    // NOTE: on stderr, so results can still be piped.
-    if !args.json {
+    // NOTE: on stderr, so results can still be piped. Batch shows it in its headers.
+    if !args.json && !matches!(command, AeroCloudV8Command::Batch { .. }) {
         eprintln!(
             "Workspace: {}",
             label(config, client, api_client.workspace()).await
@@ -389,6 +390,20 @@ async fn run_v8(
                     .clone()
                     .contents()
                     .wrap_err("failed to read contents")?,
+            )
+            .await
+        }
+        AeroCloudV8Command::Batch { draft, root_dir } => {
+            self::v8::batch::run(
+                &api_client,
+                label(config, client, api_client.workspace()).await,
+                &FileSubmitter::new(
+                    args,
+                    config,
+                    api_client.workspace().clone(),
+                )?,
+                *draft,
+                root_dir.as_deref(),
             )
             .await
         }

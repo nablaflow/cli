@@ -1,0 +1,11 @@
+{
+  "quality": "basic",
+  "fluid_speed": 10.0,
+  "fluid_dirs": [
+    { "yaw": 0.0, "pitch": 0.0 },
+    { "yaw": 1.0, "pitch": 0.0 }
+  ],
+  "metadata": {
+    "baseline": null
+  }
+}

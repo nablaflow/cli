@@ -167,6 +167,9 @@ impl Args {
                 command: AeroCloudScope::V7 {
                     command: AeroCloudV7Command::Batch { .. },
                     ..
+                } | AeroCloudScope::V8 {
+                    command: AeroCloudV8Command::Batch { .. },
+                    ..
                 }
             }
         )
@@ -716,5 +719,23 @@ Example for a project in comparison mode, whose settings come from the project:
             )
         )]
         params: FileOrStdin,
+    },
+
+    #[command(
+        about = "Start an interactive UI to review and submit multiple simulations at once."
+    )]
+    Batch {
+        #[arg(
+            short = 'd',
+            long,
+            help = "Create drafts: no credits are charged and the simulations don't start until submitted with `nf aerocloud v8 submit-simulations`"
+        )]
+        draft: bool,
+
+        #[arg(
+            required = false,
+            help = "Root dir with a dir per simulation, with its files and params."
+        )]
+        root_dir: Option<PathBuf>,
     },
 }

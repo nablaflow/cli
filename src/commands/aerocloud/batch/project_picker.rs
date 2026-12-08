@@ -1,12 +1,6 @@
-use crate::{
-    aerocloud::{
-        types::{ListPageProjectsV7, PaginationOffset, ProjectStatus, ProjectV7},
-        v7::V7Client,
-    },
-    commands::aerocloud::v7::batch::{
-        Event, STYLE_ACCENT, STYLE_BOLD, STYLE_ERROR,
-    },
-    commands::aerocloud::workspace_label::WorkspaceLabel,
+use crate::commands::aerocloud::{
+    batch::{Event, Flavor, STYLE_ACCENT, STYLE_BOLD, STYLE_ERROR},
+    workspace_label::WorkspaceLabel,
 };
 use color_eyre::eyre;
 use crossterm::event::{KeyCode, KeyModifiers};
@@ -21,63 +15,55 @@ use ratatui::{
         Table, TableState, Widget, Wrap,
     },
 };
+use std::marker::PhantomData;
 use tokio::sync::mpsc;
 
 #[derive(Debug, Clone)]
-pub struct ProjectPicker<'a> {
-    pub workspace: &'a WorkspaceLabel,
+pub struct ProjectPicker<'a, F> {
+    workspace: &'a WorkspaceLabel,
+    flavor: PhantomData<F>,
+}
+
+impl<'a, F> ProjectPicker<'a, F> {
+    pub const fn new(workspace: &'a WorkspaceLabel) -> Self {
+        Self {
+            workspace,
+            flavor: PhantomData,
+        }
+    }
 }
 
 #[derive(Debug, Default)]
-pub enum ProjectPickerState {
+pub enum ProjectPickerState<F: Flavor> {
     #[default]
     Loading,
     Failed(eyre::Report),
     Selecting {
-        projects: Vec<ProjectV7>,
+        projects: Vec<F::Project>,
         table_state: TableState,
     },
 }
 
-pub fn refresh_projects_in_background(client: V7Client, tx: mpsc::Sender<Event>) {
+pub fn refresh_projects_in_background<F: Flavor>(
+    flavor: F,
+    tx: mpsc::Sender<Event<F>>,
+) {
     tokio::spawn(async move {
         tx.send(Event::ProjectsLoading).await?;
 
-        let res = fetch_projects(client).await;
+        let res = flavor.fetch_projects().await;
         tx.send(Event::ProjectsUpdated(res)).await?;
 
         Ok::<(), eyre::Report>(())
     });
 }
 
-async fn fetch_projects(client: V7Client) -> eyre::Result<Vec<ProjectV7>> {
-    let mut projects = vec![];
-    let mut offset = PaginationOffset(0u64);
-
-    loop {
-        let ListPageProjectsV7 { items, nav } = client
-            .projects_v7_list(None, Some(&offset), Some(ProjectStatus::Active))
-            .await?
-            .into_inner();
-
-        projects.extend(items);
-
-        if let Some(next_offset) = nav.next_offset {
-            offset = PaginationOffset(next_offset);
-        } else {
-            break;
-        }
-    }
-
-    Ok(projects)
-}
-
-impl ProjectPickerState {
+impl<F: Flavor> ProjectPickerState<F> {
     pub async fn handle_event(
         &mut self,
-        event: Event,
-        client: V7Client,
-        tx: mpsc::Sender<Event>,
+        event: Event<F>,
+        flavor: F,
+        tx: mpsc::Sender<Event<F>>,
     ) -> eyre::Result<()> {
         if let Event::KeyPressed(key_event) = &event
             && (key_event.code == KeyCode::Esc
@@ -117,7 +103,7 @@ impl ProjectPickerState {
                 Event::KeyPressed(key_event)
                     if key_event.code == KeyCode::Char('r') =>
                 {
-                    refresh_projects_in_background(client, tx);
+                    refresh_projects_in_background(flavor, tx);
                 }
                 _ => {}
             },
@@ -136,7 +122,7 @@ impl ProjectPickerState {
                 Event::KeyPressed(key_event)
                     if key_event.code == KeyCode::Char('r') =>
                 {
-                    refresh_projects_in_background(client, tx);
+                    refresh_projects_in_background(flavor, tx);
                 }
                 Event::KeyPressed(key_event)
                     if key_event.code == KeyCode::Enter =>
@@ -156,8 +142,8 @@ impl ProjectPickerState {
     }
 }
 
-impl StatefulWidget for &ProjectPicker<'_> {
-    type State = ProjectPickerState;
+impl<F: Flavor> StatefulWidget for &ProjectPicker<'_, F> {
+    type State = ProjectPickerState<F>;
 
     fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State) {
         Clear.render(area, buf);
@@ -212,30 +198,26 @@ impl StatefulWidget for &ProjectPicker<'_> {
                 projects,
                 table_state,
             } => {
-                let widths = [Constraint::Fill(1), Constraint::Length(40)];
+                let widths = F::PROJECT_COLUMNS.iter().map(|(_, width)| *width);
 
-                let table = Table::new(projects.iter(), widths)
-                    .header(
-                        Row::new(vec![
-                            Cell::from(span!(STYLE_BOLD; "Name")),
-                            Cell::from(span!(STYLE_BOLD; "Created at")),
-                        ])
-                        .top_margin(1)
-                        .bottom_margin(1),
-                    )
-                    .block(main_block)
-                    .highlight_spacing(HighlightSpacing::Always)
-                    .highlight_symbol(">> ")
-                    .row_highlight_style(STYLE_ACCENT);
+                let table = Table::new(
+                    projects.iter().map(|p| Row::new(F::project_cells(p))),
+                    widths,
+                )
+                .header(
+                    Row::new(F::PROJECT_COLUMNS.iter().map(|(header, _)| {
+                        Cell::from(span!(STYLE_BOLD; *header))
+                    }))
+                    .top_margin(1)
+                    .bottom_margin(1),
+                )
+                .block(main_block)
+                .highlight_spacing(HighlightSpacing::Always)
+                .highlight_symbol(">> ")
+                .row_highlight_style(STYLE_ACCENT);
 
                 StatefulWidget::render(table, area, buf, table_state);
             }
         }
-    }
-}
-
-impl From<&ProjectV7> for Row<'_> {
-    fn from(p: &ProjectV7) -> Self {
-        Row::new(vec![p.name.clone(), format!("{}", p.created_at)])
     }
 }

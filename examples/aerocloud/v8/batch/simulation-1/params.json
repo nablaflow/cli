@@ -1,0 +1,20 @@
+{
+  "quality": "basic",
+  "fluid": "air",
+  "fluid_speed": 40.0,
+  "fluid_dirs": [
+    { "yaw": -10.0, "pitch": 0.0 },
+    { "yaw": 0.0, "pitch": 0.0 },
+    { "yaw": 10.0, "pitch": 0.0 }
+  ],
+  "boundary": {
+    "type": "ground",
+    "condition": "moving",
+    "offset": 0.05,
+    "has_tyre_plinth": true
+  },
+  "boundary_layer_treatment": "wall_functions",
+  "metadata": {
+    "rider": "jane"
+  }
+}

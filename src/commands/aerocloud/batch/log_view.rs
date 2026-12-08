@@ -1,5 +1,5 @@
 use crate::{
-    commands::aerocloud::v7::batch::{
+    commands::aerocloud::batch::{
         STYLE_ACCENT, STYLE_BOLD, STYLE_DIMMED, STYLE_ERROR, STYLE_NORMAL,
         STYLE_SUCCESS, STYLE_WARNING,
     },

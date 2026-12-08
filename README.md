@@ -164,3 +164,47 @@ Follow the instructions and available commands at the bottom of the user interfa
 > [!TIP]
 > When submitting simulations, stuff can go wrong: network timeouts, invalid parameters and such.  
 > Each successfully submitted simulation will be marked as such and won't be resent, while allowing you to make changes to JSON files and reload them.
+
+#### Batch mode in AeroCloud v8
+
+`nf aerocloud v8 batch` reads the same folder structure, see [examples/aerocloud/v8/batch](examples/aerocloud/v8/batch):
+
+```bash
+nf aerocloud v8 batch $directory
+```
+
+Pass `--draft` to create drafts, which charge no credits until submitted with `nf aerocloud v8 submit-simulations`.
+
+Each `params.json` takes the params of `nf aerocloud v8 create-simulation` without `mode`, `name`, `project_id` and `files`: the mode comes from the project picked in the UI, the name from the folder.
+In exploration mode, a missing `quality`, `fluid`, `fluid_speed` or `fluid_dirs` defaults to `basic`, `air`, `10` m/s and a single direction with no yaw and no pitch.
+In comparison mode the project sets them: only `boundary_offset` and `metadata` are accepted.
+
+The JSON file next to each model sets its unit, rotation and parts. Parts are named as in the model, and take the settings of `create-simulation`:
+
+```json
+{
+  "unit": "m",
+  "rotation": [1.0, 0.0, 0.0, 0.0],
+  "parts": {
+    "wheel": {
+      "rolling": true,
+      "rotation_model": "RW"
+    },
+    "mesh": {
+      "type": "porous",
+      "darcy_coeff": 5.3e-09,
+      "forchheimer_coeff": 13745
+    }
+  }
+}
+```
+
+> [!TIP]
+> You can skip uploading files and use files already uploaded by listing them in `params.json`, as in `create-simulation`:
+>
+> ```json
+> {
+>   "files": [{ "id": "01a2577c-669f-7b88-97b7-abd5b3388416" }],
+>   ...
+> }
+> ```

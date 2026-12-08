@@ -1,7 +1,7 @@
-use crate::commands::aerocloud::v7::batch::{
+use crate::commands::aerocloud::batch::{
     STYLE_ACCENT, STYLE_DIMMED, STYLE_ERROR, STYLE_NORMAL, STYLE_SUCCESS,
     STYLE_WARNING,
-    simulation_params::{SimulationParams, SubmissionState},
+    sim::{BatchSim, SimParams, SubmissionState},
 };
 use ratatui::{
     buffer::Buffer,
@@ -57,13 +57,13 @@ impl SimulationListState {
     }
 }
 
-pub struct SimulationList<'a> {
+pub struct SimulationList<'a, S> {
     pub has_focus: bool,
     pub is_dimmed: bool,
-    pub sims: &'a [SimulationParams],
+    pub sims: &'a [BatchSim<S>],
 }
 
-impl SimulationList<'_> {
+impl<S: SimParams> SimulationList<'_, S> {
     fn block(&self) -> Block<'_> {
         let block = Block::bordered()
             .title(
@@ -98,14 +98,14 @@ impl SimulationList<'_> {
         ]
     }
 
-    fn line(p: &SimulationParams) -> Line<'_> {
+    fn line(p: &BatchSim<S>) -> Line<'_> {
         let style = if p.selected {
             STYLE_NORMAL
         } else {
             STYLE_DIMMED
         };
 
-        let mut spans = vec![span!(p.params.name.as_str()), span!(" ")];
+        let mut spans = vec![span!(p.name.as_str()), span!(" ")];
 
         match p.submission_state {
             SubmissionState::Ready => {}
@@ -120,7 +120,7 @@ impl SimulationList<'_> {
             }
         }
 
-        if p.model_params.is_empty() {
+        if !p.params.has_files() {
             spans.push(span!(STYLE_ERROR; "(no files) "));
         }
 
@@ -128,7 +128,7 @@ impl SimulationList<'_> {
     }
 }
 
-impl StatefulWidget for &SimulationList<'_> {
+impl<S: SimParams> StatefulWidget for &SimulationList<'_, S> {
     type State = SimulationListState;
 
     fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State) {

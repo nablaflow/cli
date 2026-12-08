@@ -1,3 +1,4 @@
+pub mod batch;
 pub mod create_file;
 pub mod create_project;
 pub mod create_simulation;

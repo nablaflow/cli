@@ -62,6 +62,15 @@
         "title": "BillingPlan",
         "type": "object"
       },
+      "BoundaryConditionV8": {
+        "description": "`slip`: a wall without friction. `moving`: a wall moving with the flow.",
+        "enum": [
+          "slip",
+          "moving"
+        ],
+        "title": "BoundaryConditionV8",
+        "type": "string"
+      },
       "BoundaryLayerTreatment": {
         "enum": [
           "wall_functions",
@@ -69,6 +78,86 @@
         ],
         "title": "BoundaryLayerTreatment",
         "type": "string"
+      },
+      "BoundaryLayerTreatmentV8": {
+        "description": "Defaults to wall_functions",
+        "enum": [
+          "wall_functions",
+          "resolved_boundary_layer"
+        ],
+        "title": "BoundaryLayerTreatmentV8",
+        "type": "string"
+      },
+      "BoundaryNoneV8": {
+        "additionalProperties": false,
+        "description": "No ground and no ceiling",
+        "properties": {
+          "type": {
+            "enum": [
+              "none"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "BoundaryNoneV8",
+        "type": "object"
+      },
+      "BoundaryOffsetV8": {
+        "description": "The distance from the model to the boundary, in meters. The ground sits `offset` meters below the model's lowest point, and the ceiling `offset` meters above its highest point. A negative offset moves the boundary into the model, as long as the model isn't completely under the ground or above the ceiling.\n\n- The model's lowest and highest points are those of its normal and porous parts, after rotation. Flow monitors don't count.\n- With a negative ground offset, the parts completely under the ground are left out of the simulation.\n- With a tyre plinth, the plinth is added on the ground, and the ground is lowered by the plinth's height, which depends on the quality.\n\nA ground offset of `0.02` leaves 2 cm between the ground and the model's lowest point. A ground offset of `-0.01` sinks the model's lowest 1 cm into the ground, like a tyre that flattens on the road. A ceiling offset of `0.5` leaves 50 cm above the model. Left out, the offset is `0`.\n",
+        "example": 0.02,
+        "title": "BoundaryOffsetV8",
+        "type": "number"
+      },
+      "BoundarySetupV8": {
+        "description": "The boundary the simulations of a project run with. Its offset depends on the model, so each simulation adds it.\n",
+        "discriminator": {
+          "mapping": {
+            "ceiling": "#/components/schemas/CeilingSetupV8",
+            "ground": "#/components/schemas/GroundSetupV8",
+            "none": "#/components/schemas/BoundaryNoneV8"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/BoundaryNoneV8"
+          },
+          {
+            "$ref": "#/components/schemas/GroundSetupV8"
+          },
+          {
+            "$ref": "#/components/schemas/CeilingSetupV8"
+          }
+        ],
+        "title": "BoundarySetupV8",
+        "type": "object"
+      },
+      "BoundaryV8": {
+        "description": "The boundary of a simulation: none, or a ground or a ceiling with its offset.\n",
+        "discriminator": {
+          "mapping": {
+            "ceiling": "#/components/schemas/CeilingV8",
+            "ground": "#/components/schemas/GroundV8",
+            "none": "#/components/schemas/BoundaryNoneV8"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/BoundaryNoneV8"
+          },
+          {
+            "$ref": "#/components/schemas/GroundV8"
+          },
+          {
+            "$ref": "#/components/schemas/CeilingV8"
+          }
+        ],
+        "title": "BoundaryV8",
+        "type": "object"
       },
       "Ceiling": {
         "properties": {
@@ -97,6 +186,148 @@
       "CeilingOffset": {
         "title": "CeilingOffset",
         "type": "number"
+      },
+      "CeilingSetupV8": {
+        "additionalProperties": false,
+        "description": "A ceiling above the model",
+        "properties": {
+          "condition": {
+            "$ref": "#/components/schemas/BoundaryConditionV8"
+          },
+          "type": {
+            "enum": [
+              "ceiling"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "condition"
+        ],
+        "title": "CeilingSetupV8",
+        "type": "object"
+      },
+      "CeilingV8": {
+        "additionalProperties": false,
+        "description": "A ceiling above the model",
+        "properties": {
+          "condition": {
+            "$ref": "#/components/schemas/BoundaryConditionV8"
+          },
+          "offset": {
+            "$ref": "#/components/schemas/BoundaryOffsetV8"
+          },
+          "type": {
+            "enum": [
+              "ceiling"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "condition"
+        ],
+        "title": "CeilingV8",
+        "type": "object"
+      },
+      "ComparisonSettingsV8": {
+        "additionalProperties": false,
+        "description": "The settings the simulations of a comparison project are meant to run with.\n\nCycling and automotive projects always use air and a ground, so `fluid` and the boundary's\n`type` are fixed for them; cycling also fixes `boundary_layer_treatment` to `wall_functions`\nand the ground's `has_tyre_plinth` to false. A fixed setting may be sent with its fixed\nvalue; any other value is a 422. A missing field gets its default: `quality`\ndefaults to standard and `fluid` to air. Without `boundary`, cycling and automotive projects\nget a moving ground without a tyre plinth, and generic ones get none.\n",
+        "properties": {
+          "boundary": {
+            "$ref": "#/components/schemas/BoundarySetupV8"
+          },
+          "boundary_layer_treatment": {
+            "$ref": "#/components/schemas/BoundaryLayerTreatmentV8"
+          },
+          "fluid": {
+            "$ref": "#/components/schemas/FluidV8"
+          },
+          "fluid_dirs": {
+            "$ref": "#/components/schemas/FluidDirsV8"
+          },
+          "fluid_speed": {
+            "$ref": "#/components/schemas/FluidSpeed"
+          },
+          "quality": {
+            "$ref": "#/components/schemas/SimulationQualityV8"
+          },
+          "symmetry": {
+            "$ref": "#/components/schemas/SymmetryV8"
+          }
+        },
+        "required": [
+          "fluid_speed",
+          "fluid_dirs"
+        ],
+        "title": "ComparisonSettingsV8",
+        "type": "object"
+      },
+      "ComparisonSimulationV8Params": {
+        "additionalProperties": false,
+        "description": "A simulation of a project in comparison mode. The project sets the quality, the fluid, its speed, the wind directions, the boundary, the symmetry and the boundary layer treatment: see the project's `comparison_settings`. `boundary_offset` is the offset of the project's ground or ceiling for this model, `0` when left out. It is refused when the project has no ground or ceiling.\n",
+        "properties": {
+          "boundary_offset": {
+            "$ref": "#/components/schemas/BoundaryOffsetV8"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationFileV8Params"
+            },
+            "maxItems": 25,
+            "minItems": 1,
+            "type": "array"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/SimulationMetadataV8"
+          },
+          "mode": {
+            "enum": [
+              "comparison"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/ID"
+          }
+        },
+        "required": [
+          "mode",
+          "name",
+          "project_id",
+          "files"
+        ],
+        "title": "ComparisonSimulationV8Params",
+        "type": "object"
+      },
+      "CreateFileV8Params": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/UploadFilename"
+          },
+          "size": {
+            "description": "In bytes, at most 2 GiB",
+            "maximum": 2147483648,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/FileUnitV8"
+          }
+        },
+        "required": [
+          "name",
+          "unit",
+          "size"
+        ],
+        "title": "CreateFileV8Params",
+        "type": "object"
       },
       "CreateModelV6Params": {
         "properties": {
@@ -237,6 +468,34 @@
         "title": "CreateProjectV7Params",
         "type": "object"
       },
+      "CreateProjectV8Params": {
+        "additionalProperties": false,
+        "description": "`comparison_settings` is required in comparison mode, and refused in exploration mode.",
+        "properties": {
+          "comparison_settings": {
+            "$ref": "#/components/schemas/ComparisonSettingsV8"
+          },
+          "description": {
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/ProjectV8Mode"
+          },
+          "name": {
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ProjectV8Profile"
+          }
+        },
+        "required": [
+          "name",
+          "profile",
+          "mode"
+        ],
+        "title": "CreateProjectV8Params",
+        "type": "object"
+      },
       "CreateSimulationV6Params": {
         "properties": {
           "fluid": {
@@ -356,6 +615,26 @@
         "title": "CreateSimulationV7Params",
         "type": "object"
       },
+      "CreateSimulationV8Params": {
+        "description": "`mode` must be the mode of the project: an exploration project's simulations choose their settings, a comparison project's take them from the project.\n",
+        "discriminator": {
+          "mapping": {
+            "comparison": "#/components/schemas/ComparisonSimulationV8Params",
+            "exploration": "#/components/schemas/ExplorationSimulationV8Params"
+          },
+          "propertyName": "mode"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ExplorationSimulationV8Params"
+          },
+          {
+            "$ref": "#/components/schemas/ComparisonSimulationV8Params"
+          }
+        ],
+        "title": "CreateSimulationV8Params",
+        "type": "object"
+      },
       "DarcyCoeff": {
         "title": "DarcyCoeff",
         "type": "number"
@@ -372,6 +651,134 @@
         "title": "DateTime",
         "type": "string"
       },
+      "ExplorationSimulationV8Params": {
+        "additionalProperties": false,
+        "description": "A simulation of a project in exploration mode, which chooses every setting. Without `boundary`, the simulation has none.\n",
+        "properties": {
+          "boundary": {
+            "$ref": "#/components/schemas/BoundaryV8"
+          },
+          "boundary_layer_treatment": {
+            "$ref": "#/components/schemas/BoundaryLayerTreatmentV8"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationFileV8Params"
+            },
+            "maxItems": 25,
+            "minItems": 1,
+            "type": "array"
+          },
+          "fluid": {
+            "$ref": "#/components/schemas/FluidV8"
+          },
+          "fluid_dirs": {
+            "$ref": "#/components/schemas/FluidDirsV8"
+          },
+          "fluid_speed": {
+            "$ref": "#/components/schemas/FluidSpeed"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/SimulationMetadataV8"
+          },
+          "mode": {
+            "enum": [
+              "exploration"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/ID"
+          },
+          "quality": {
+            "$ref": "#/components/schemas/SimulationQualityV8"
+          },
+          "symmetry": {
+            "$ref": "#/components/schemas/SymmetryV8"
+          }
+        },
+        "required": [
+          "mode",
+          "name",
+          "project_id",
+          "files",
+          "quality",
+          "fluid",
+          "fluid_speed",
+          "fluid_dirs"
+        ],
+        "title": "ExplorationSimulationV8Params",
+        "type": "object"
+      },
+      "FileErrorV8": {
+        "description": "Why the file has no parts. With `retryable: false` the preprocessor rejected the file, and\n`message` says why: upload a fixed file. With `retryable: true` the preprocessing failed for\na while: `files_v8.finalise` tries again.\n",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "retryable": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "message",
+          "retryable"
+        ],
+        "title": "FileErrorV8",
+        "type": "object"
+      },
+      "FilePartV8": {
+        "description": "A part the preprocessing found in the file. `center` and `dimensions` are those of the box\naround the part, `[x, y, z]` in meters in the file's own frame, before a simulation rotates\nit. A file without a unit has neither.\n",
+        "properties": {
+          "center": {
+            "description": "In meters",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "dimensions": {
+            "description": "In meters",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ID"
+          },
+          "is_watertight": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "FilePartV8",
+        "type": "object"
+      },
+      "FileStatusV8": {
+        "description": "- `uploading`: the file waits for its parts, see `upload`.\n- `preprocessing`: the upload is complete and the file's parts are being found.\n- `error`: see `error`.\n- `done`: the file has its parts, and simulations can use it.\n",
+        "enum": [
+          "uploading",
+          "preprocessing",
+          "error",
+          "done"
+        ],
+        "title": "FileStatusV8",
+        "type": "string"
+      },
       "FileUnit": {
         "enum": [
           "mm",
@@ -382,6 +789,137 @@
         "example": "cm",
         "title": "FileUnit",
         "type": "string"
+      },
+      "FileUnitV8": {
+        "description": "The unit of the file's coordinates. It can change while no simulation uses the file: see `files_v8.update`.\n",
+        "enum": [
+          "mm",
+          "cm",
+          "m",
+          "inches"
+        ],
+        "example": "mm",
+        "title": "FileUnitV8",
+        "type": "string"
+      },
+      "FileUploadV8": {
+        "description": "Only while the file is `uploading`, and only to a caller that can upload: the parts of the\nfile still to send. Send each one with a `PUT` of its `length` bytes, from\n`offset` in the file, to its `url`, in any order and in parallel. Send no `Authorization`\nheader: the URL carries its own signature. Send a part again to replace it.\n\nThe URLs expire at `expires_at`: S3 answers 403 after that, and `files_v8.get` gives new\nones. Once every part is sent, call `files_v8.finalise`.\n",
+        "properties": {
+          "expires_at": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "part_size": {
+            "description": "In bytes",
+            "example": 16777216,
+            "type": "integer"
+          },
+          "pending_parts": {
+            "items": {
+              "properties": {
+                "length": {
+                  "description": "In bytes",
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "number": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "offset": {
+                  "description": "In bytes",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "url": {
+                  "$ref": "#/components/schemas/Url"
+                }
+              },
+              "required": [
+                "number",
+                "offset",
+                "length",
+                "url"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "part_size",
+          "expires_at",
+          "pending_parts"
+        ],
+        "title": "FileUploadV8",
+        "type": "object"
+      },
+      "FileV8": {
+        "properties": {
+          "created_at": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "error": {
+            "$ref": "#/components/schemas/FileErrorV8"
+          },
+          "expires_at": {
+            "description": "From when the file is deleted, as long as nothing changes: 2 days after its creation while no simulation uses it, 60 days after its creation once its simulations expired or were deleted. `null` while a simulation that didn't expire uses it. The deletion can come later, never earlier.\n",
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ID"
+          },
+          "name": {
+            "$ref": "#/components/schemas/Filename"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/FilePartV8"
+            },
+            "type": "array"
+          },
+          "simulation_ids": {
+            "description": "The simulations that use the file and that the caller can read. Another member of the organisation may have simulations the caller can't read, so a file can be used with no simulation here.\n",
+            "items": {
+              "$ref": "#/components/schemas/ID"
+            },
+            "type": "array"
+          },
+          "size": {
+            "description": "In bytes",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/FileStatusV8"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/FileUnitV8"
+          },
+          "unused": {
+            "description": "No simulation uses the file, other than deleted ones",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "upload": {
+            "$ref": "#/components/schemas/FileUploadV8"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "parts",
+          "unused",
+          "simulation_ids",
+          "expires_at",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "FileV8",
+        "type": "object"
       },
       "Filename": {
         "example": "model.obj",
@@ -405,6 +943,36 @@
         "title": "Fluid",
         "type": "string"
       },
+      "FluidDirV8": {
+        "properties": {
+          "pitch": {
+            "description": "in degrees",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "type": "number"
+          },
+          "yaw": {
+            "description": "in degrees",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "yaw",
+          "pitch"
+        ],
+        "title": "FluidDirV8",
+        "type": "object"
+      },
+      "FluidDirsV8": {
+        "items": {
+          "$ref": "#/components/schemas/FluidDirV8"
+        },
+        "minItems": 1,
+        "title": "FluidDirsV8",
+        "type": "array"
+      },
       "FluidSpeed": {
         "description": "in m/s",
         "exclusiveMinimum": true,
@@ -412,6 +980,14 @@
         "minimum": 0.001,
         "title": "FluidSpeed",
         "type": "number"
+      },
+      "FluidV8": {
+        "enum": [
+          "air",
+          "water"
+        ],
+        "title": "FluidV8",
+        "type": "string"
       },
       "ForchheimerCoef": {
         "title": "ForchheimerCoef",
@@ -421,6 +997,61 @@
         "description": "in meters",
         "title": "GroundOffset",
         "type": "number"
+      },
+      "GroundSetupV8": {
+        "additionalProperties": false,
+        "description": "A ground under the model",
+        "properties": {
+          "condition": {
+            "$ref": "#/components/schemas/BoundaryConditionV8"
+          },
+          "has_tyre_plinth": {
+            "default": false,
+            "description": "Adds a tyre plinth on the ground",
+            "type": "boolean"
+          },
+          "type": {
+            "enum": [
+              "ground"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "condition"
+        ],
+        "title": "GroundSetupV8",
+        "type": "object"
+      },
+      "GroundV8": {
+        "additionalProperties": false,
+        "description": "A ground under the model",
+        "properties": {
+          "condition": {
+            "$ref": "#/components/schemas/BoundaryConditionV8"
+          },
+          "has_tyre_plinth": {
+            "default": false,
+            "description": "Adds a tyre plinth on the ground",
+            "type": "boolean"
+          },
+          "offset": {
+            "$ref": "#/components/schemas/BoundaryOffsetV8"
+          },
+          "type": {
+            "enum": [
+              "ground"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "condition"
+        ],
+        "title": "GroundV8",
+        "type": "object"
       },
       "ID": {
         "example": "6bf1fafd-35e9-4b4f-9b21-2ed9b731b12d",
@@ -473,6 +1104,25 @@
           "errors"
         ],
         "title": "JsonErrorResponse",
+        "type": "object"
+      },
+      "ListPageFilesV8": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FileV8"
+            },
+            "type": "array"
+          },
+          "nav": {
+            "$ref": "#/components/schemas/ListPageNav"
+          }
+        },
+        "required": [
+          "items",
+          "nav"
+        ],
+        "title": "ListPageFilesV8",
         "type": "object"
       },
       "ListPageModelsV6": {
@@ -619,6 +1269,25 @@
         "title": "ListPageProjectsV7",
         "type": "object"
       },
+      "ListPageProjectsV8": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectV8"
+            },
+            "type": "array"
+          },
+          "nav": {
+            "$ref": "#/components/schemas/ListPageNav"
+          }
+        },
+        "required": [
+          "items",
+          "nav"
+        ],
+        "title": "ListPageProjectsV8",
+        "type": "object"
+      },
       "ListPageSimulationsV6": {
         "properties": {
           "items": {
@@ -655,6 +1324,25 @@
           "nav"
         ],
         "title": "ListPageSimulationsV7",
+        "type": "object"
+      },
+      "ListPageSimulationsV8": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationV8"
+            },
+            "type": "array"
+          },
+          "nav": {
+            "$ref": "#/components/schemas/ListPageNav"
+          }
+        },
+        "required": [
+          "items",
+          "nav"
+        ],
+        "title": "ListPageSimulationsV8",
         "type": "object"
       },
       "ModelV6": {
@@ -972,6 +1660,49 @@
         "title": "PaginationOffset",
         "type": "integer"
       },
+      "PartSettingsV8": {
+        "additionalProperties": false,
+        "description": "How a simulation uses a part of a file",
+        "properties": {
+          "darcy_coeff": {
+            "$ref": "#/components/schemas/DarcyCoeff"
+          },
+          "flow_monitor_type": {
+            "$ref": "#/components/schemas/FlowMonitorType"
+          },
+          "forchheimer_coeff": {
+            "$ref": "#/components/schemas/ForchheimerCoef"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ID"
+          },
+          "refined": {
+            "default": false,
+            "type": "boolean"
+          },
+          "rolling": {
+            "default": false,
+            "type": "boolean"
+          },
+          "rotation_model": {
+            "$ref": "#/components/schemas/RotationModel"
+          },
+          "type": {
+            "default": "normal",
+            "enum": [
+              "normal",
+              "porous",
+              "flow_monitor"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "PartSettingsV8",
+        "type": "object"
+      },
       "PersonalAccessToken": {
         "properties": {
           "created_at": {
@@ -1133,6 +1864,76 @@
         "title": "ProjectV7MemberRole",
         "type": "string"
       },
+      "ProjectV8": {
+        "description": "`comparison_settings` is only present in comparison mode.",
+        "properties": {
+          "browser_url": {
+            "$ref": "#/components/schemas/Url"
+          },
+          "comparison_settings": {
+            "$ref": "#/components/schemas/ComparisonSettingsV8"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ID"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/ProjectV8Mode"
+          },
+          "name": {
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ProjectV8Profile"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProjectStatus"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "version": {
+            "description": "AeroCloud version the simulations run with, e.g. `8.0`",
+            "example": "8.0",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "browser_url",
+          "status",
+          "version",
+          "profile",
+          "mode",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ProjectV8",
+        "type": "object"
+      },
+      "ProjectV8Mode": {
+        "enum": [
+          "comparison",
+          "exploration"
+        ],
+        "title": "ProjectV8Mode",
+        "type": "string"
+      },
+      "ProjectV8Profile": {
+        "enum": [
+          "cycling",
+          "automotive",
+          "generic"
+        ],
+        "title": "ProjectV8Profile",
+        "type": "string"
+      },
       "Quaternion": {
         "default": [
           1.0,
@@ -1140,7 +1941,7 @@
           0.0,
           0.0
         ],
-        "description": "Represents a rotation: <a href=\"https://danceswithcode.net/engineeringnotes/quaternions/quaternions.html\">read more</a>",
+        "description": "A rotation, as a quaternion `[w, x, y, z]` in a right-handed, z-up frame: <a href=\"https://danceswithcode.net/engineeringnotes/quaternions/quaternions.html\">read more</a>",
         "example": [
           1.0,
           0.0,
@@ -1156,6 +1957,106 @@
         "minItems": 4,
         "title": "Quaternion",
         "type": "array"
+      },
+      "QuaternionV8": {
+        "default": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "description": "A rotation, as a unit quaternion `[w, x, y, z]` in a right-handed, z-up frame. The identity is `[1, 0, 0, 0]`; a quarter turn around z is `[0.7071, 0, 0, 0.7071]`. Its norm must be within 0.001 of 1.\n",
+        "example": [
+          1.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "items": {
+          "maximum": 1.0,
+          "minimum": -1.0,
+          "type": "number"
+        },
+        "maxItems": 4,
+        "minItems": 4,
+        "title": "QuaternionV8",
+        "type": "array"
+      },
+      "RotationModel": {
+        "description": "required when rolling is true, cleared when rolling is set to false",
+        "enum": [
+          "RW",
+          "MRF"
+        ],
+        "title": "RotationModel",
+        "type": "string"
+      },
+      "SimulationFileV8": {
+        "description": "A file used by a simulation, its unit, and the settings of each of its parts",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ID"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/PartSettingsV8"
+            },
+            "type": "array"
+          },
+          "rotation": {
+            "$ref": "#/components/schemas/QuaternionV8"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/FileUnitV8"
+          }
+        },
+        "required": [
+          "id",
+          "unit",
+          "rotation",
+          "parts"
+        ],
+        "title": "SimulationFileV8",
+        "type": "object"
+      },
+      "SimulationFileV8Params": {
+        "additionalProperties": false,
+        "description": "A file the simulation uses, and the settings of its parts. The file's unit is the file's own: see `files_v8.update`.\n",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ID"
+          },
+          "parts": {
+            "description": "The settings of the parts of the file, at most one entry per part. A part left out gets the default settings.\n",
+            "items": {
+              "$ref": "#/components/schemas/PartSettingsV8"
+            },
+            "type": "array"
+          },
+          "rotation": {
+            "$ref": "#/components/schemas/QuaternionV8"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "SimulationFileV8Params",
+        "type": "object"
+      },
+      "SimulationMetadataV8": {
+        "additionalProperties": {
+          "maxLength": 100,
+          "nullable": true,
+          "type": "string"
+        },
+        "description": "Tags of the simulation: keys mapped to optional values.\nKeys are at most 20 characters, can't contain `:` and can't start with `_`.\nValues are at most 100 characters.\n",
+        "example": {
+          "baseline": null,
+          "optimiser": "loop-1"
+        },
+        "maxProperties": 30,
+        "title": "SimulationMetadataV8",
+        "type": "object"
       },
       "SimulationParamsV6": {
         "properties": {
@@ -1249,6 +2150,47 @@
         "title": "SimulationParamsV7",
         "type": "object"
       },
+      "SimulationParamsV8": {
+        "properties": {
+          "boundary": {
+            "$ref": "#/components/schemas/BoundaryV8"
+          },
+          "boundary_layer_treatment": {
+            "$ref": "#/components/schemas/BoundaryLayerTreatmentV8"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationFileV8"
+            },
+            "type": "array"
+          },
+          "fluid": {
+            "$ref": "#/components/schemas/FluidV8"
+          },
+          "fluid_dirs": {
+            "$ref": "#/components/schemas/FluidDirsV8"
+          },
+          "fluid_speed": {
+            "$ref": "#/components/schemas/FluidSpeed"
+          },
+          "quality": {
+            "$ref": "#/components/schemas/SimulationQualityV8"
+          },
+          "symmetry": {
+            "$ref": "#/components/schemas/SymmetryV8"
+          }
+        },
+        "required": [
+          "files",
+          "fluid_dirs",
+          "quality",
+          "fluid",
+          "fluid_speed",
+          "boundary"
+        ],
+        "title": "SimulationParamsV8",
+        "type": "object"
+      },
       "SimulationQuality": {
         "enum": [
           "basic",
@@ -1256,6 +2198,18 @@
           "pro"
         ],
         "title": "SimulationQuality",
+        "type": "string"
+      },
+      "SimulationQualityV8": {
+        "description": "Which qualities a workspace can use depends on its plan and features: a quality it can't use is a 422",
+        "enum": [
+          "basic",
+          "standard",
+          "pro",
+          "max",
+          "ultra"
+        ],
+        "title": "SimulationQualityV8",
         "type": "string"
       },
       "SimulationResultsV6": {
@@ -1499,6 +2453,134 @@
         "title": "SimulationResultsV7",
         "type": "object"
       },
+      "SimulationResultsV8": {
+        "properties": {
+          "attachments": {
+            "properties": {
+              "raw_data_expires_on": {
+                "$ref": "#/components/schemas/Date"
+              },
+              "raw_data_url": {
+                "$ref": "#/components/schemas/Url"
+              },
+              "report_url": {
+                "$ref": "#/components/schemas/Url"
+              },
+              "slice_images_expire_on": {
+                "$ref": "#/components/schemas/Date"
+              },
+              "slice_images_url": {
+                "$ref": "#/components/schemas/Url"
+              },
+              "spreadsheet_url": {
+                "$ref": "#/components/schemas/Url"
+              }
+            },
+            "type": "object"
+          },
+          "fluid_dirs": {
+            "items": {
+              "properties": {
+                "cd": {
+                  "description": "coefficient",
+                  "type": "number"
+                },
+                "cda": {
+                  "description": "in m²",
+                  "type": "number"
+                },
+                "cl": {
+                  "description": "coefficient",
+                  "type": "number"
+                },
+                "cla": {
+                  "description": "in m²",
+                  "type": "number"
+                },
+                "cs": {
+                  "description": "coefficient",
+                  "type": "number"
+                },
+                "csa": {
+                  "description": "in m²",
+                  "type": "number"
+                },
+                "fd": {
+                  "description": "in N",
+                  "type": "number"
+                },
+                "fl": {
+                  "description": "in N",
+                  "type": "number"
+                },
+                "fs": {
+                  "description": "in N",
+                  "type": "number"
+                },
+                "heat_transfer": {
+                  "description": "in W/K",
+                  "type": "number"
+                },
+                "heat_transfer_coefficient": {
+                  "description": "W/m²K",
+                  "type": "number"
+                },
+                "mp": {
+                  "description": "in Nm",
+                  "type": "number"
+                },
+                "mr": {
+                  "description": "in Nm",
+                  "type": "number"
+                },
+                "my": {
+                  "description": "in Nm",
+                  "type": "number"
+                },
+                "pitch": {
+                  "description": "in degrees",
+                  "type": "number"
+                },
+                "surface_area": {
+                  "description": "in m²",
+                  "type": "number"
+                },
+                "yaw": {
+                  "description": "in degrees",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "yaw",
+                "pitch",
+                "fd",
+                "fl",
+                "fs",
+                "cd",
+                "cl",
+                "cs",
+                "cda",
+                "cla",
+                "csa",
+                "mr",
+                "my",
+                "mp",
+                "heat_transfer",
+                "heat_transfer_coefficient",
+                "surface_area"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "fluid_dirs",
+          "attachments"
+        ],
+        "title": "SimulationResultsV8",
+        "type": "object"
+      },
       "SimulationSource": {
         "enum": [
           "web",
@@ -1515,6 +2597,17 @@
           "draft"
         ],
         "title": "SimulationStatus",
+        "type": "string"
+      },
+      "SimulationStatusV8": {
+        "description": "- `draft`: created without credits, waiting to be submitted.\n- `in_progress`: submitted, its results aren't ready yet.\n- `completed`: its results are ready.\n- `expired`: past its `expires_at`. Its forces are still in `results`, its attachments are deleted.\n",
+        "enum": [
+          "draft",
+          "in_progress",
+          "completed",
+          "expired"
+        ],
+        "title": "SimulationStatusV8",
         "type": "string"
       },
       "SimulationV6": {
@@ -1656,6 +2749,75 @@
         "title": "SimulationV7",
         "type": "object"
       },
+      "SimulationV8": {
+        "properties": {
+          "browser_url": {
+            "$ref": "#/components/schemas/Url"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "expires_at": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ID"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/SimulationMetadataV8"
+          },
+          "name": {
+            "type": "string"
+          },
+          "params": {
+            "$ref": "#/components/schemas/SimulationParamsV8"
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/ID"
+          },
+          "results": {
+            "$ref": "#/components/schemas/SimulationResultsV8"
+          },
+          "share_status": {
+            "properties": {
+              "is_shared": {
+                "type": "boolean"
+              },
+              "password": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "is_shared"
+            ],
+            "type": "object"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SimulationSource"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SimulationStatusV8"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/DateTime"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "name",
+          "browser_url",
+          "share_status",
+          "source",
+          "status",
+          "params",
+          "metadata",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "SimulationV8",
+        "type": "object"
+      },
       "Symmetry": {
         "default": "off",
         "enum": [
@@ -1665,6 +2827,17 @@
           "right"
         ],
         "title": "Symmetry",
+        "type": "string"
+      },
+      "SymmetryV8": {
+        "description": "Defaults to off",
+        "enum": [
+          "off",
+          "center",
+          "left",
+          "right"
+        ],
+        "title": "SymmetryV8",
         "type": "string"
       },
       "Token": {
@@ -1677,6 +2850,20 @@
           }
         ],
         "title": "Token",
+        "type": "object"
+      },
+      "UpdateFileV8Params": {
+        "additionalProperties": false,
+        "description": "The unit can change while no simulation uses the file: the simulations that ran with a unit can't change.\n",
+        "properties": {
+          "unit": {
+            "$ref": "#/components/schemas/FileUnitV8"
+          }
+        },
+        "required": [
+          "unit"
+        ],
+        "title": "UpdateFileV8Params",
         "type": "object"
       },
       "UpdatePartV6Params": {
@@ -1751,6 +2938,33 @@
           }
         },
         "title": "UpdateProjectV7Params",
+        "type": "object"
+      },
+      "UpdateProjectV8Params": {
+        "additionalProperties": false,
+        "description": "A field left out keeps its value, and `description: null` clears the description. `comparison_settings` replaces the settings whole: a setting left out of it gets its default, as on create.\n\n`profile`, `mode` and `comparison_settings` can only be changed while the project has no simulations. `comparison_settings` is refused in exploration mode.\n",
+        "properties": {
+          "comparison_settings": {
+            "$ref": "#/components/schemas/ComparisonSettingsV8"
+          },
+          "description": {
+            "nullable": true,
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/ProjectV8Mode"
+          },
+          "name": {
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ProjectV8Profile"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProjectStatus"
+          }
+        },
+        "title": "UpdateProjectV8Params",
         "type": "object"
       },
       "UploadFilename": {
@@ -3150,6 +4364,1907 @@
         },
         "tags": [
           "v7",
+          "simulations"
+        ]
+      }
+    },
+    "/org/{org_id}/v8/files": {
+      "get": {
+        "callbacks": {},
+        "operationId": "org.files_v8.list",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PaginationLimit"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PaginationOffset"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/FileStatusV8"
+            }
+          },
+          {
+            "description": "Keeps the files no simulation uses, or with `false` the used ones",
+            "in": "query",
+            "name": "unused",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/FileV8"
+                      },
+                      "type": "array"
+                    },
+                    "nav": {
+                      "$ref": "#/components/schemas/ListPageNav"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nav"
+                  ],
+                  "title": "ListPageFilesV8",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Lists the files of the workspace, newest first",
+        "tags": [
+          "v8",
+          "files"
+        ]
+      },
+      "post": {
+        "callbacks": {},
+        "operationId": "org.files_v8.create",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          },
+          {
+            "description": "",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/IdempotencyKey"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFileV8Params"
+              }
+            }
+          },
+          "description": "File attributes",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileV8"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "`Idempotency-Key` is missing or supplied more than once"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "A request with the same `Idempotency-Key` is still being processed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request body or `Idempotency-Key` is missing"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Registers a file and starts its upload",
+        "tags": [
+          "v8",
+          "files"
+        ]
+      }
+    },
+    "/org/{org_id}/v8/files/{id}": {
+      "delete": {
+        "callbacks": {},
+        "operationId": "org.files_v8.delete",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          },
+          {
+            "description": "",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Deletes a file no simulation uses, and aborts its upload",
+        "tags": [
+          "v8",
+          "files"
+        ]
+      },
+      "get": {
+        "callbacks": {},
+        "operationId": "org.files_v8.get",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          },
+          {
+            "description": "",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileV8"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Gives a file, and while it's uploading, its pending parts with new URLs",
+        "tags": [
+          "v8",
+          "files"
+        ]
+      },
+      "patch": {
+        "callbacks": {},
+        "operationId": "org.files_v8.update",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          },
+          {
+            "description": "",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/IdempotencyKey"
+            }
+          },
+          {
+            "description": "",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFileV8Params"
+              }
+            }
+          },
+          "description": "File attributes",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileV8"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "`Idempotency-Key` is missing or supplied more than once"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "A request with the same `Idempotency-Key` is still being processed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request body or `Idempotency-Key` is missing"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Changes the unit of a file no simulation uses",
+        "tags": [
+          "v8",
+          "files"
+        ]
+      }
+    },
+    "/org/{org_id}/v8/files/{id}/finalise": {
+      "post": {
+        "callbacks": {},
+        "description": "Once every part is sent. The preprocessing runs after the reply: poll `files_v8.get` until the file is `done` or `error`. Calling it again gives the file as it is, and starts a new preprocessing for a file whose error is `retryable`.\n",
+        "operationId": "org.files_v8.finalise",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          },
+          {
+            "description": "",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/IdempotencyKey"
+            }
+          },
+          {
+            "description": "",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileV8"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "`Idempotency-Key` is missing or supplied more than once"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "A request with the same `Idempotency-Key` is still being processed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request body or `Idempotency-Key` is missing"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Completes the upload and starts the preprocessing, which finds the file's parts",
+        "tags": [
+          "v8",
+          "files"
+        ]
+      }
+    },
+    "/org/{org_id}/v8/projects": {
+      "get": {
+        "callbacks": {},
+        "operationId": "org.projects_v8.list",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PaginationLimit"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PaginationOffset"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/ProjectV8"
+                      },
+                      "type": "array"
+                    },
+                    "nav": {
+                      "$ref": "#/components/schemas/ListPageNav"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nav"
+                  ],
+                  "title": "ListPageProjectsV8",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Lists the projects of the workspace",
+        "tags": [
+          "v8",
+          "projects"
+        ]
+      },
+      "post": {
+        "callbacks": {},
+        "operationId": "org.projects_v8.create",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          },
+          {
+            "description": "",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/IdempotencyKey"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProjectV8Params"
+              }
+            }
+          },
+          "description": "Project attributes",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectV8"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "`Idempotency-Key` is missing or supplied more than once"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "A request with the same `Idempotency-Key` is still being processed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request body or `Idempotency-Key` is missing"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Creates a project",
+        "tags": [
+          "v8",
+          "projects"
+        ]
+      }
+    },
+    "/org/{org_id}/v8/projects/{id}": {
+      "delete": {
+        "callbacks": {},
+        "operationId": "org.projects_v8.delete",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          },
+          {
+            "description": "",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Deletes a project without simulations",
+        "tags": [
+          "v8",
+          "projects"
+        ]
+      },
+      "get": {
+        "callbacks": {},
+        "operationId": "org.projects_v8.get",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          },
+          {
+            "description": "",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectV8"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Gives a project",
+        "tags": [
+          "v8",
+          "projects"
+        ]
+      },
+      "put": {
+        "callbacks": {},
+        "operationId": "org.projects_v8.update",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          },
+          {
+            "description": "",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProjectV8Params"
+              }
+            }
+          },
+          "description": "Project attributes",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectV8"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Changes a project",
+        "tags": [
+          "v8",
+          "projects"
+        ]
+      }
+    },
+    "/org/{org_id}/v8/projects/{project_id}/simulations": {
+      "get": {
+        "callbacks": {},
+        "operationId": "org.simulations_v8.list",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          },
+          {
+            "description": "",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PaginationLimit"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PaginationOffset"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SimulationStatusV8"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "quality",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SimulationQualityV8"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "fluid_speed",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/FluidSpeed"
+            }
+          },
+          {
+            "description": "Only simulations with a fluid direction of this yaw, in degrees",
+            "in": "query",
+            "name": "yaw",
+            "required": false,
+            "schema": {
+              "maximum": 180.0,
+              "minimum": -180.0,
+              "type": "number"
+            }
+          },
+          {
+            "description": "Only simulations with a fluid direction of this pitch, in degrees",
+            "in": "query",
+            "name": "pitch",
+            "required": false,
+            "schema": {
+              "maximum": 90.0,
+              "minimum": -90.0,
+              "type": "number"
+            }
+          },
+          {
+            "description": "Only simulations whose metadata matches all the space-separated terms: `key` for having the key, `key:value` for the key set to the value. Double quotes keep spaces, as in `owner:\"Jane Doe\"`",
+            "in": "query",
+            "name": "metadata",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/SimulationV8"
+                      },
+                      "type": "array"
+                    },
+                    "nav": {
+                      "$ref": "#/components/schemas/ListPageNav"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nav"
+                  ],
+                  "title": "ListPageSimulationsV8",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Lists the simulations of a project",
+        "tags": [
+          "v8",
+          "simulations"
+        ]
+      }
+    },
+    "/org/{org_id}/v8/simulations": {
+      "post": {
+        "callbacks": {},
+        "operationId": "org.simulations_v8.create",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          },
+          {
+            "description": "",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/IdempotencyKey"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSimulationV8Params"
+              }
+            }
+          },
+          "description": "Simulation attributes",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationV8"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "`Idempotency-Key` is missing or supplied more than once"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not enough credits"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "A request with the same `Idempotency-Key` is still being processed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request body or `Idempotency-Key` is missing"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Creates a simulation, charges its credits and starts it",
+        "tags": [
+          "v8",
+          "simulations"
+        ]
+      }
+    },
+    "/org/{org_id}/v8/simulations/draft": {
+      "post": {
+        "callbacks": {},
+        "description": "Takes the same body as `simulations_v8.create`. `simulations_v8.submit` submits the draft.",
+        "operationId": "org.simulations_v8.create_draft",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          },
+          {
+            "description": "",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/IdempotencyKey"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSimulationV8Params"
+              }
+            }
+          },
+          "description": "Simulation attributes",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationV8"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "`Idempotency-Key` is missing or supplied more than once"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "A request with the same `Idempotency-Key` is still being processed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request body or `Idempotency-Key` is missing"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Creates a draft simulation: no credits are charged and nothing starts",
+        "tags": [
+          "v8",
+          "simulations"
+        ]
+      }
+    },
+    "/org/{org_id}/v8/simulations/{id}": {
+      "delete": {
+        "callbacks": {},
+        "operationId": "org.simulations_v8.delete",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          },
+          {
+            "description": "",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Deletes a simulation",
+        "tags": [
+          "v8",
+          "simulations"
+        ]
+      },
+      "get": {
+        "callbacks": {},
+        "operationId": "org.simulations_v8.get",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          },
+          {
+            "description": "",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationV8"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Gives a simulation",
+        "tags": [
+          "v8",
+          "simulations"
+        ]
+      }
+    },
+    "/org/{org_id}/v8/simulations/{id}/submit": {
+      "post": {
+        "callbacks": {},
+        "operationId": "org.simulations_v8.submit",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "org_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          },
+          {
+            "description": "",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/IdempotencyKey"
+            }
+          },
+          {
+            "description": "",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationV8"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "`Idempotency-Key` is missing or supplied more than once"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not enough credits"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "A request with the same `Idempotency-Key` is still being processed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request body or `Idempotency-Key` is missing"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Submits a draft simulation: charges its credits and starts it",
+        "tags": [
+          "v8",
           "simulations"
         ]
       }
@@ -5761,6 +8876,1634 @@
         },
         "tags": [
           "v7",
+          "simulations"
+        ]
+      }
+    },
+    "/v8/files": {
+      "get": {
+        "callbacks": {},
+        "operationId": "files_v8.list",
+        "parameters": [
+          {
+            "description": "",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PaginationLimit"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PaginationOffset"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/FileStatusV8"
+            }
+          },
+          {
+            "description": "Keeps the files no simulation uses, or with `false` the used ones",
+            "in": "query",
+            "name": "unused",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/FileV8"
+                      },
+                      "type": "array"
+                    },
+                    "nav": {
+                      "$ref": "#/components/schemas/ListPageNav"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nav"
+                  ],
+                  "title": "ListPageFilesV8",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Lists the files of the workspace, newest first",
+        "tags": [
+          "v8",
+          "files"
+        ]
+      },
+      "post": {
+        "callbacks": {},
+        "operationId": "files_v8.create",
+        "parameters": [
+          {
+            "description": "",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/IdempotencyKey"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFileV8Params"
+              }
+            }
+          },
+          "description": "File attributes",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileV8"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "`Idempotency-Key` is missing or supplied more than once"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "A request with the same `Idempotency-Key` is still being processed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request body or `Idempotency-Key` is missing"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Registers a file and starts its upload",
+        "tags": [
+          "v8",
+          "files"
+        ]
+      }
+    },
+    "/v8/files/{id}": {
+      "delete": {
+        "callbacks": {},
+        "operationId": "files_v8.delete",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Deletes a file no simulation uses, and aborts its upload",
+        "tags": [
+          "v8",
+          "files"
+        ]
+      },
+      "get": {
+        "callbacks": {},
+        "operationId": "files_v8.get",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileV8"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Gives a file, and while it's uploading, its pending parts with new URLs",
+        "tags": [
+          "v8",
+          "files"
+        ]
+      },
+      "patch": {
+        "callbacks": {},
+        "operationId": "files_v8.update",
+        "parameters": [
+          {
+            "description": "",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/IdempotencyKey"
+            }
+          },
+          {
+            "description": "",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFileV8Params"
+              }
+            }
+          },
+          "description": "File attributes",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileV8"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "`Idempotency-Key` is missing or supplied more than once"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "A request with the same `Idempotency-Key` is still being processed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request body or `Idempotency-Key` is missing"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Changes the unit of a file no simulation uses",
+        "tags": [
+          "v8",
+          "files"
+        ]
+      }
+    },
+    "/v8/files/{id}/finalise": {
+      "post": {
+        "callbacks": {},
+        "description": "Once every part is sent. The preprocessing runs after the reply: poll `files_v8.get` until the file is `done` or `error`. Calling it again gives the file as it is, and starts a new preprocessing for a file whose error is `retryable`.\n",
+        "operationId": "files_v8.finalise",
+        "parameters": [
+          {
+            "description": "",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/IdempotencyKey"
+            }
+          },
+          {
+            "description": "",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileV8"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "`Idempotency-Key` is missing or supplied more than once"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "A request with the same `Idempotency-Key` is still being processed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request body or `Idempotency-Key` is missing"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Completes the upload and starts the preprocessing, which finds the file's parts",
+        "tags": [
+          "v8",
+          "files"
+        ]
+      }
+    },
+    "/v8/projects": {
+      "get": {
+        "callbacks": {},
+        "operationId": "projects_v8.list",
+        "parameters": [
+          {
+            "description": "",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PaginationLimit"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PaginationOffset"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/ProjectV8"
+                      },
+                      "type": "array"
+                    },
+                    "nav": {
+                      "$ref": "#/components/schemas/ListPageNav"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nav"
+                  ],
+                  "title": "ListPageProjectsV8",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Lists the projects of the workspace",
+        "tags": [
+          "v8",
+          "projects"
+        ]
+      },
+      "post": {
+        "callbacks": {},
+        "operationId": "projects_v8.create",
+        "parameters": [
+          {
+            "description": "",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/IdempotencyKey"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProjectV8Params"
+              }
+            }
+          },
+          "description": "Project attributes",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectV8"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "`Idempotency-Key` is missing or supplied more than once"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "A request with the same `Idempotency-Key` is still being processed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request body or `Idempotency-Key` is missing"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Creates a project",
+        "tags": [
+          "v8",
+          "projects"
+        ]
+      }
+    },
+    "/v8/projects/{id}": {
+      "delete": {
+        "callbacks": {},
+        "operationId": "projects_v8.delete",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Deletes a project without simulations",
+        "tags": [
+          "v8",
+          "projects"
+        ]
+      },
+      "get": {
+        "callbacks": {},
+        "operationId": "projects_v8.get",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectV8"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Gives a project",
+        "tags": [
+          "v8",
+          "projects"
+        ]
+      },
+      "put": {
+        "callbacks": {},
+        "operationId": "projects_v8.update",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProjectV8Params"
+              }
+            }
+          },
+          "description": "Project attributes",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectV8"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Changes a project",
+        "tags": [
+          "v8",
+          "projects"
+        ]
+      }
+    },
+    "/v8/projects/{project_id}/simulations": {
+      "get": {
+        "callbacks": {},
+        "operationId": "simulations_v8.list",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PaginationLimit"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PaginationOffset"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SimulationStatusV8"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "quality",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SimulationQualityV8"
+            }
+          },
+          {
+            "description": "",
+            "in": "query",
+            "name": "fluid_speed",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/FluidSpeed"
+            }
+          },
+          {
+            "description": "Only simulations with a fluid direction of this yaw, in degrees",
+            "in": "query",
+            "name": "yaw",
+            "required": false,
+            "schema": {
+              "maximum": 180.0,
+              "minimum": -180.0,
+              "type": "number"
+            }
+          },
+          {
+            "description": "Only simulations with a fluid direction of this pitch, in degrees",
+            "in": "query",
+            "name": "pitch",
+            "required": false,
+            "schema": {
+              "maximum": 90.0,
+              "minimum": -90.0,
+              "type": "number"
+            }
+          },
+          {
+            "description": "Only simulations whose metadata matches all the space-separated terms: `key` for having the key, `key:value` for the key set to the value. Double quotes keep spaces, as in `owner:\"Jane Doe\"`",
+            "in": "query",
+            "name": "metadata",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/SimulationV8"
+                      },
+                      "type": "array"
+                    },
+                    "nav": {
+                      "$ref": "#/components/schemas/ListPageNav"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nav"
+                  ],
+                  "title": "ListPageSimulationsV8",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Lists the simulations of a project",
+        "tags": [
+          "v8",
+          "simulations"
+        ]
+      }
+    },
+    "/v8/simulations": {
+      "post": {
+        "callbacks": {},
+        "operationId": "simulations_v8.create",
+        "parameters": [
+          {
+            "description": "",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/IdempotencyKey"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSimulationV8Params"
+              }
+            }
+          },
+          "description": "Simulation attributes",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationV8"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "`Idempotency-Key` is missing or supplied more than once"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not enough credits"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "A request with the same `Idempotency-Key` is still being processed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request body or `Idempotency-Key` is missing"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Creates a simulation, charges its credits and starts it",
+        "tags": [
+          "v8",
+          "simulations"
+        ]
+      }
+    },
+    "/v8/simulations/draft": {
+      "post": {
+        "callbacks": {},
+        "description": "Takes the same body as `simulations_v8.create`. `simulations_v8.submit` submits the draft.",
+        "operationId": "simulations_v8.create_draft",
+        "parameters": [
+          {
+            "description": "",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/IdempotencyKey"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSimulationV8Params"
+              }
+            }
+          },
+          "description": "Simulation attributes",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationV8"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "`Idempotency-Key` is missing or supplied more than once"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "A request with the same `Idempotency-Key` is still being processed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request body or `Idempotency-Key` is missing"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Creates a draft simulation: no credits are charged and nothing starts",
+        "tags": [
+          "v8",
+          "simulations"
+        ]
+      }
+    },
+    "/v8/simulations/{id}": {
+      "delete": {
+        "callbacks": {},
+        "operationId": "simulations_v8.delete",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Deletes a simulation",
+        "tags": [
+          "v8",
+          "simulations"
+        ]
+      },
+      "get": {
+        "callbacks": {},
+        "operationId": "simulations_v8.get",
+        "parameters": [
+          {
+            "description": "",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationV8"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Gives a simulation",
+        "tags": [
+          "v8",
+          "simulations"
+        ]
+      }
+    },
+    "/v8/simulations/{id}/submit": {
+      "post": {
+        "callbacks": {},
+        "operationId": "simulations_v8.submit",
+        "parameters": [
+          {
+            "description": "",
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/IdempotencyKey"
+            }
+          },
+          {
+            "description": "",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationV8"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "`Idempotency-Key` is missing or supplied more than once"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "402": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not enough credits"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "A request with the same `Idempotency-Key` is still being processed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request body or `Idempotency-Key` is missing"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Submits a draft simulation: charges its credits and starts it",
+        "tags": [
+          "v8",
           "simulations"
         ]
       }

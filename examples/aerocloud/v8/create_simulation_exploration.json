@@ -1,0 +1,43 @@
+{
+  "mode": "exploration",
+  "name": "sim",
+  "project_id": "00000000-0000-0000-0000-000000000000",
+  "quality": "basic",
+  "fluid": "air",
+  "fluid_speed": 30.0,
+  "fluid_dirs": [
+    { "yaw": 0.0, "pitch": 0.0 },
+    { "yaw": 10.0, "pitch": 0.0 }
+  ],
+  "boundary": {
+    "type": "ground",
+    "condition": "moving",
+    "offset": 0.0,
+    "has_tyre_plinth": false
+  },
+  "boundary_layer_treatment": "wall_functions",
+  "symmetry": "off",
+  "files": [
+    {
+      "id": "00000000-0000-0000-0000-000000000000",
+      "rotation": [1.0, 0.0, 0.0, 0.0],
+      "parts": [
+        {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "rolling": true,
+          "rotation_model": "RW"
+        },
+        {
+          "id": "00000000-0000-0000-0000-000000000000",
+          "type": "porous",
+          "darcy_coeff": 5.3e-09,
+          "forchheimer_coeff": 13745
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "rider": "jane",
+    "baseline": null
+  }
+}

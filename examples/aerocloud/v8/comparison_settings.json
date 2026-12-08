@@ -1,0 +1,16 @@
+{
+  "quality": "standard",
+  "fluid": "air",
+  "fluid_speed": 30.0,
+  "fluid_dirs": [
+    { "yaw": 0.0, "pitch": 0.0 },
+    { "yaw": 10.0, "pitch": 0.0 }
+  ],
+  "boundary": {
+    "type": "ground",
+    "condition": "moving",
+    "has_tyre_plinth": false
+  },
+  "boundary_layer_treatment": "wall_functions",
+  "symmetry": "off"
+}

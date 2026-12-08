@@ -78,6 +78,37 @@ Then run:
 nf aerocloud v7 create-simulation --model-id $MODEL_ID --project-id $PROJECT_ID $PATH_TO_JSON
 ```
 
+### AeroCloud v8
+
+`nf aerocloud v8` targets AeroCloud v8, where models are replaced by files that simulations reference directly.
+
+Projects have a profile (`cycling`, `automotive` or `generic`) and a mode. In `exploration` mode each simulation chooses its settings:
+```bash
+nf aerocloud v8 create-project "project name" --profile generic --mode exploration
+```
+
+In `comparison` mode simulations share the project's settings, see [examples/aerocloud/v8/comparison_settings.json](examples/aerocloud/v8/comparison_settings.json):
+```bash
+nf aerocloud v8 create-project "project name" --profile cycling --mode comparison --comparison-settings $PATH_TO_JSON
+```
+
+Upload a file, note down its id and the ids of its parts:
+```bash
+nf aerocloud v8 create-file --unit m $PATH_TO_MODEL
+```
+
+Then define a JSON manifest for the simulation, see [examples/aerocloud/v8/create_simulation_exploration.json](examples/aerocloud/v8/create_simulation_exploration.json) for projects in exploration mode, or [examples/aerocloud/v8/create_simulation_comparison.json](examples/aerocloud/v8/create_simulation_comparison.json) for projects in comparison mode, whose settings come from the project.
+
+Then run:
+```bash
+nf aerocloud v8 create-simulation --project-id $PROJECT_ID $PATH_TO_JSON
+```
+
+Pass `--draft` to create a draft instead, which charges no credits until submitted with:
+```bash
+nf aerocloud v8 submit-simulations $SIMULATION_ID
+```
+
 > [!TIP]
 > All commands accept `--json` after `nf` to output JSON instead of human readable text, so that the CLI can be comfortably used in scripts.
 

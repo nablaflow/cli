@@ -34,7 +34,7 @@ struct CreateModelFileParams {
     parts: HashMap<String, UpdatePartV7Params>,
 }
 
-fn filename(path: &Path) -> eyre::Result<UploadFilename> {
+pub fn filename(path: &Path) -> eyre::Result<UploadFilename> {
     path.file_name()
         .ok_or_else(|| {
             eyre::eyre!("file `{}` does not have a file name", path.display())

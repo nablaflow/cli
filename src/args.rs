@@ -2,8 +2,10 @@ use crate::{
     aerocloud::{
         NEW_TOKEN_URL,
         types::{
-            FluidSpeed, Id, ProjectStatus, SimulationQuality,
-            SimulationsV6ListStatus, SimulationsV7ListStatus, YawAngle,
+            FileStatusV8, FileUnitV8, FluidSpeed, Id, ProjectStatus,
+            ProjectV8Mode, ProjectV8Profile, SimulationQuality,
+            SimulationQualityV8, SimulationStatusV8, SimulationsV6ListStatus,
+            SimulationsV7ListStatus, SimulationsV8ListMetadata, YawAngle,
         },
     },
     config::{Config, Token},
@@ -267,6 +269,28 @@ pub enum AeroCloudScope {
         #[command(subcommand)]
         command: AeroCloudV7Command,
     },
+
+    #[command(about = "Operate on AeroCloud v8")]
+    V8 {
+        #[arg(
+            long,
+            global = true,
+            value_name = "ORG_ID",
+            env = "NF_AEROCLOUD_ORG",
+            help = "Operate within an organisation, from `nf aerocloud org list`, instead of your personal workspace. Takes precedence over the one set with `nf aerocloud set-org`"
+        )]
+        org: Option<Id>,
+
+        #[arg(
+            long,
+            global = true,
+            help = "Operate within your personal workspace, ignoring `--org` and the organisation set with `nf aerocloud set-org`"
+        )]
+        personal: bool,
+
+        #[command(subcommand)]
+        command: AeroCloudV8Command,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -489,5 +513,208 @@ Example:
             help = "Root dir with simulations, their models and params."
         )]
         root_dir: Option<PathBuf>,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+pub enum AeroCloudV8Command {
+    #[command(about = "Create a new project")]
+    CreateProject {
+        #[arg(help = "Name of the project")]
+        name: String,
+
+        #[arg(
+            short = 'd',
+            long,
+            help = "An optional description for the project"
+        )]
+        description: Option<String>,
+
+        #[arg(short = 'p', long, help = "What the project simulates")]
+        profile: ProjectV8Profile,
+
+        #[arg(
+            short = 'm',
+            long,
+            help = "`exploration`: each simulation chooses its settings. `comparison`: simulations share the project's settings, see `--comparison-settings`"
+        )]
+        mode: ProjectV8Mode,
+
+        #[arg(
+            short = 'c',
+            long,
+            value_name = "PATH",
+            help = format!(r#"Path to file containing the settings simulations run with (pass - to read file from stdin). Required in comparison mode, refused in exploration mode.
+
+Cycling and automotive projects always use air and a ground; cycling also always uses wall functions and no tyre plinth.
+
+Example:
+
+```json
+{}```
+"#, include_str!("../examples/aerocloud/v8/comparison_settings.json"))
+        )]
+        comparison_settings: Option<FileOrStdin>,
+    },
+
+    #[command(about = "Delete projects without simulations")]
+    DeleteProjects {
+        #[arg(
+            required = true,
+            help = "A list of project ids from `nf aerocloud v8 list-projects`"
+        )]
+        project_ids: Vec<Id>,
+    },
+
+    #[command(about = "Delete simulations")]
+    DeleteSimulations {
+        #[arg(
+            required = true,
+            help = "A list of simulation ids from `nf aerocloud v8 list-simulations`"
+        )]
+        simulation_ids: Vec<Id>,
+    },
+
+    #[command(about = "Wait for one or many simulations to complete.")]
+    WaitForSimulations {
+        #[arg(
+            required = true,
+            help = "List of simulation ids from `nf aerocloud v8 list-simulations`"
+        )]
+        ids: Vec<Id>,
+    },
+
+    #[command(
+        about = "Submit draft simulations: charges their credits and starts them"
+    )]
+    SubmitSimulations {
+        #[arg(
+            required = true,
+            help = "A list of draft simulation ids from `nf aerocloud v8 create-simulation --draft`"
+        )]
+        simulation_ids: Vec<Id>,
+    },
+
+    #[command(about = "Delete files no simulation uses")]
+    DeleteFiles {
+        #[arg(
+            required = true,
+            help = "A list of file ids from `nf aerocloud v8 list-files`"
+        )]
+        file_ids: Vec<Id>,
+    },
+
+    #[command(about = "List projects")]
+    ListProjects {
+        #[arg(short = 's', long, help = "Filter by project status")]
+        status: Option<ProjectStatus>,
+    },
+
+    #[command(about = "List simulations")]
+    ListSimulations {
+        #[arg(help = "A project id from `nf aerocloud v8 list-projects`")]
+        project_id: Id,
+
+        #[arg(
+            short = 'r',
+            long,
+            default_value = "false",
+            help = "Display only completed simulations with their results"
+        )]
+        show_results: bool,
+
+        #[arg(short = 't', long, help = "Filter by status")]
+        status: Option<SimulationStatusV8>,
+
+        #[arg(short = 's', long, help = "Filter by fluid speed")]
+        fluid_speed: Option<FluidSpeed>,
+
+        #[arg(short = 'q', long, help = "Filter by quality")]
+        quality: Option<SimulationQualityV8>,
+
+        #[arg(
+            short = 'y',
+            long,
+            allow_negative_numbers = true,
+            help = "Only simulations with a fluid direction of this yaw, in degrees"
+        )]
+        yaw: Option<f64>,
+
+        #[arg(
+            short = 'p',
+            long,
+            allow_negative_numbers = true,
+            help = "Only simulations with a fluid direction of this pitch, in degrees"
+        )]
+        pitch: Option<f64>,
+
+        #[arg(
+            short = 'm',
+            long,
+            help = "Only simulations whose metadata matches all the space-separated terms: `key` for having the key, `key:value` for the key set to the value. Double quotes keep spaces, as in `owner:\"Jane Doe\"`"
+        )]
+        metadata: Option<SimulationsV8ListMetadata>,
+    },
+
+    #[command(about = "List files")]
+    ListFiles {
+        #[arg(short = 's', long, help = "Filter by status")]
+        status: Option<FileStatusV8>,
+
+        #[arg(
+            short = 'u',
+            long,
+            help = "Keep only the files no simulation uses (`true`), or only the used ones (`false`)"
+        )]
+        unused: Option<bool>,
+    },
+
+    #[command(
+        about = "Upload a file (.obj, .stl or .jt) and wait for its parts to be found"
+    )]
+    CreateFile {
+        #[arg(short = 'u', long, help = "The unit of the file's coordinates")]
+        unit: FileUnitV8,
+
+        #[arg(help = "Path to the file to upload")]
+        path: PathBuf,
+    },
+
+    #[command(about = "Create a new simulation")]
+    CreateSimulation {
+        #[arg(
+            short,
+            long,
+            help = "A project id from `nf aerocloud v8 list-projects`. When set, it will have precedence over what is read from <PARAMS>"
+        )]
+        project_id: Option<Id>,
+
+        #[arg(
+            short,
+            long,
+            help = "Create a draft: no credits are charged and the simulation doesn't start until submitted with `nf aerocloud v8 submit-simulations`"
+        )]
+        draft: bool,
+
+        #[arg(
+            help = format!(r#"Path to file containing params (pass - to read file from stdin).
+
+`mode` must be the mode of the project. File and part ids come from `nf aerocloud v8 create-file`.
+
+Example for a project in exploration mode, which chooses every setting:
+
+```json
+{}```
+
+Example for a project in comparison mode, whose settings come from the project:
+
+```json
+{}```
+"#,
+                include_str!("../examples/aerocloud/v8/create_simulation_exploration.json"),
+                include_str!("../examples/aerocloud/v8/create_simulation_comparison.json"),
+            )
+        )]
+        params: FileOrStdin,
     },
 }

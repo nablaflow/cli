@@ -1,6 +1,7 @@
 #![allow(
     clippy::default_trait_access,
     clippy::doc_markdown,
+    clippy::implicit_hasher,
     clippy::items_after_statements,
     clippy::match_same_arms,
     clippy::missing_const_for_fn,
@@ -27,6 +28,7 @@ use uuid::Uuid;
 pub mod extra_types;
 pub mod fmt;
 pub mod v7;
+pub mod v8;
 
 pub type Workspace = crate::workspace::Workspace<types::Id>;
 

@@ -1,14 +1,21 @@
 use crate::{
-    aerocloud::{Client, Workspace, v7::V7Client},
+    aerocloud::{
+        Client, Workspace,
+        v7::V7Client,
+        v8::{SimulationsFilter, V8Client},
+    },
     args::{
         AeroCloudOrgCommand, AeroCloudScope, AeroCloudV6Command,
-        AeroCloudV7Command, Args,
+        AeroCloudV7Command, AeroCloudV8Command, Args,
     },
-    commands::aerocloud::v7::model_submission::ModelSubmitter,
-    commands::aerocloud::workspace_label::WorkspaceLabel,
+    commands::aerocloud::{
+        v7::model_submission::ModelSubmitter, v8::file_submission::FileSubmitter,
+        workspace_label::WorkspaceLabel,
+    },
     config::Config,
     http,
 };
+use clap_stdin::FileOrStdin;
 use color_eyre::eyre::{self, WrapErr};
 use std::path::PathBuf;
 
@@ -20,6 +27,7 @@ pub mod set_org;
 pub mod unset_org;
 pub mod v6;
 pub mod v7;
+pub mod v8;
 pub mod workspace_label;
 
 #[allow(clippy::too_many_lines)]
@@ -123,20 +131,36 @@ pub async fn run(
             )
             .await
         }
+        AeroCloudScope::V8 {
+            org,
+            personal,
+            command,
+        } => {
+            let workspace = Workspace::pick(
+                *personal,
+                org.clone(),
+                config.aerocloud_org.as_ref().map(|org| org.id.clone()),
+            );
+
+            run_v8(
+                args,
+                &config,
+                &api_client,
+                V8Client::new(api_client.clone(), workspace),
+                command,
+            )
+            .await
+        }
     }
 }
 
 async fn label(
     config: &Config,
     client: &Client,
-    api_client: &V7Client,
+    workspace: &Workspace,
 ) -> WorkspaceLabel {
-    WorkspaceLabel::resolve(
-        client,
-        api_client.workspace(),
-        config.aerocloud_org.as_ref(),
-    )
-    .await
+    WorkspaceLabel::resolve(client, workspace, config.aerocloud_org.as_ref())
+        .await
 }
 
 async fn run_v7(
@@ -148,7 +172,10 @@ async fn run_v7(
 ) -> eyre::Result<()> {
     // NOTE: on stderr, so results can still be piped. Batch shows it in its headers.
     if !args.json && !matches!(command, AeroCloudV7Command::Batch { .. }) {
-        eprintln!("Workspace: {}", label(config, client, &api_client).await);
+        eprintln!(
+            "Workspace: {}",
+            label(config, client, api_client.workspace()).await
+        );
     }
 
     match command {
@@ -232,13 +259,136 @@ async fn run_v7(
         AeroCloudV7Command::Batch { root_dir } => {
             self::v7::batch::run(
                 &api_client,
-                label(config, client, &api_client).await,
+                label(config, client, api_client.workspace()).await,
                 &ModelSubmitter::new(
                     args,
                     config,
                     api_client.workspace().clone(),
                 )?,
                 root_dir.as_ref().map(PathBuf::as_path),
+            )
+            .await
+        }
+    }
+}
+
+#[allow(clippy::too_many_lines)]
+async fn run_v8(
+    args: &Args,
+    config: &Config,
+    client: &Client,
+    api_client: V8Client,
+    command: &AeroCloudV8Command,
+) -> eyre::Result<()> {
+    // NOTE: on stderr, so results can still be piped.
+    if !args.json {
+        eprintln!(
+            "Workspace: {}",
+            label(config, client, api_client.workspace()).await
+        );
+    }
+
+    match command {
+        AeroCloudV8Command::CreateProject {
+            name,
+            description,
+            profile,
+            mode,
+            comparison_settings,
+        } => {
+            let comparison_settings = comparison_settings
+                .clone()
+                .map(FileOrStdin::contents)
+                .transpose()
+                .wrap_err("failed to read comparison settings")?;
+
+            self::v8::create_project::run(
+                args,
+                &api_client,
+                name,
+                description.as_deref(),
+                *profile,
+                *mode,
+                comparison_settings.as_deref(),
+            )
+            .await
+        }
+        AeroCloudV8Command::DeleteProjects { project_ids } => {
+            self::v8::delete_projects::run(args, &api_client, project_ids).await
+        }
+        AeroCloudV8Command::DeleteSimulations { simulation_ids } => {
+            self::v8::delete_simulations::run(args, &api_client, simulation_ids)
+                .await
+        }
+        AeroCloudV8Command::WaitForSimulations { ids } => {
+            self::v8::wait_for_simulations::run(args, &api_client, ids).await
+        }
+        AeroCloudV8Command::SubmitSimulations { simulation_ids } => {
+            self::v8::submit_simulations::run(args, &api_client, simulation_ids)
+                .await
+        }
+        AeroCloudV8Command::DeleteFiles { file_ids } => {
+            self::v8::delete_files::run(args, &api_client, file_ids).await
+        }
+        AeroCloudV8Command::ListProjects { status } => {
+            self::v8::list_projects::run(args, &api_client, *status).await
+        }
+        AeroCloudV8Command::ListSimulations {
+            project_id,
+            show_results,
+            status,
+            fluid_speed,
+            quality,
+            yaw,
+            pitch,
+            metadata,
+        } => {
+            self::v8::list_simulations::run(
+                args,
+                &api_client,
+                project_id,
+                *show_results,
+                &SimulationsFilter {
+                    status: *status,
+                    quality: *quality,
+                    fluid_speed: fluid_speed.clone(),
+                    yaw: *yaw,
+                    pitch: *pitch,
+                    metadata: metadata.clone(),
+                },
+            )
+            .await
+        }
+        AeroCloudV8Command::ListFiles { status, unused } => {
+            self::v8::list_files::run(args, &api_client, *status, *unused).await
+        }
+        AeroCloudV8Command::CreateFile { unit, path } => {
+            self::v8::create_file::run(
+                args,
+                &FileSubmitter::new(
+                    args,
+                    config,
+                    api_client.workspace().clone(),
+                )?,
+                path,
+                *unit,
+            )
+            .await
+        }
+        AeroCloudV8Command::CreateSimulation {
+            project_id,
+            draft,
+            params,
+        } => {
+            self::v8::create_simulation::run(
+                args,
+                &api_client,
+                project_id.clone(),
+                *draft,
+                &params
+                    .clone()
+                    .contents()
+                    .wrap_err("failed to read contents")?,
             )
             .await
         }

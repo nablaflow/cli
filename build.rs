@@ -43,7 +43,13 @@ impl VisitMut for AddClapValueEnum {
         if let "SimulationsV6ListStatus"
         | "SimulationsV7ListStatus"
         | "SimulationQuality"
-        | "ProjectStatus" = node.ident.to_string().as_str()
+        | "ProjectStatus"
+        | "SimulationStatusV8"
+        | "SimulationQualityV8"
+        | "FileStatusV8"
+        | "FileUnitV8"
+        | "ProjectV8Profile"
+        | "ProjectV8Mode" = node.ident.to_string().as_str()
         {
             node.attrs
                 .push(syn::parse_quote! { #[derive(clap::ValueEnum)] });

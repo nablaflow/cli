@@ -1,3 +1,22 @@
+# Unreleased
+
+## AeroCloud
+
+### Features
+
+  - Add support for AeroCloud v8 under `nf aerocloud v8`, operating within organisations like `v7` (`--org`, `--personal`, `set-org`):
+    - `create-project` creates a project with a `--profile` (cycling, automotive or generic) and a `--mode`. Projects in comparison mode take the settings their simulations share with `--comparison-settings`.
+    - `delete-projects` deletes projects without simulations.
+    - `list-projects` lists projects, with their profile and mode.
+    - `list-simulations` lists the simulations of a project, filtering by status, quality, fluid speed, yaw, pitch and metadata. `--show-results` shows results for each fluid direction.
+    - `list-files` lists uploaded files, filtering by status and whether simulations use them.
+    - `delete-files` deletes files no simulation uses.
+    - `create-file` uploads a file in parallel parts, then waits for its parts to be found and shows their ids.
+    - `create-simulation` creates a simulation in an exploration or comparison project. `--draft` creates a draft, without charging credits.
+    - `submit-simulations` submits drafts, charging their credits and starting them.
+    - `delete-simulations` deletes simulations.
+    - `wait-for-simulations` waits for simulations to complete.
+
 # 1.9.0 - 2026-11-05
 
 ## General

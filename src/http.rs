@@ -63,10 +63,16 @@ fn build_http_client(
         headers.insert(TOKEN_HEADER, token_value);
     }
 
-    reqwest::Client::builder()
+    let builder = reqwest::Client::builder()
         .user_agent(USER_AGENT)
         .timeout(*timeout)
-        .default_headers(headers)
-        .build()
-        .wrap_err("building http client")
+        .default_headers(headers);
+
+    // NOTE: only in debug builds, to reach local environments with self-signed certs.
+    #[cfg(debug_assertions)]
+    let builder = builder.danger_accept_invalid_certs(
+        std::env::var_os("NF_DANGER_ACCEPT_INVALID_CERTS").is_some(),
+    );
+
+    builder.build().wrap_err("building http client")
 }

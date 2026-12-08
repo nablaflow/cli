@@ -475,6 +475,7 @@ impl<F: Flavor> Batch<F> {
 
         let mut curr_state = mem::take(state);
         let mut next_state: Option<ActiveState> = None;
+        let mut pick_project = false;
 
         match (&mut curr_state, event) {
             (ActiveState::ViewingList, Event::KeyPressed(key_event)) => {
@@ -540,6 +541,9 @@ impl<F: Flavor> Batch<F> {
                     }
                     (KeyCode::Tab, _) => {
                         next_state = Some(ActiveState::ViewingDetail);
+                    }
+                    (KeyCode::Char('p'), _) => {
+                        pick_project = true;
                     }
                     _ => {}
                 }
@@ -613,6 +617,9 @@ impl<F: Flavor> Batch<F> {
                     }
                     (KeyCode::Tab, _) => {
                         next_state = Some(ActiveState::ViewingList);
+                    }
+                    (KeyCode::Char('p'), _) => {
+                        pick_project = true;
                     }
                     _ => {}
                 }
@@ -782,6 +789,16 @@ impl<F: Flavor> Batch<F> {
             mem::swap(state, &mut next_state);
         } else {
             mem::swap(state, &mut curr_state);
+        }
+
+        // NOTE: simulations keep their selection and submission state, only the project
+        // changes.
+        if pick_project {
+            self.state = State::PickingProject {
+                state: ProjectPickerState::default(),
+            };
+
+            refresh_projects_in_background(self.flavor.clone(), tx.clone());
         }
 
         Ok(())
@@ -1129,7 +1146,9 @@ impl<F: Flavor> Batch<F> {
             span!(STYLE_ACCENT; "<space>"),
             ") toggle selection | (",
             span!(STYLE_ACCENT; "ctrl+r"),
-            ") reset submission state ",
+            ") reset submission state | (",
+            span!(STYLE_ACCENT; "p"),
+            ") projects ",
         ];
 
         let mut instructions_lower = line![

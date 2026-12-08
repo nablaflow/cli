@@ -88,7 +88,7 @@ impl Flavor for V8 {
         ("Name", Constraint::Fill(1)),
         ("Profile", Constraint::Length(12)),
         ("Mode", Constraint::Length(12)),
-        ("Created at", Constraint::Length(40)),
+        ("Created at", Constraint::Length(25)),
     ];
 
     fn project_name(project: &ProjectV8) -> &str {

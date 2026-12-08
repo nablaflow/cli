@@ -36,7 +36,10 @@ const API_RETRY_POLICY: Policy = Policy {
 /// Urls expiring sooner than this are not worth starting an upload with.
 const URL_EXPIRY_MARGIN: Duration = Duration::from_mins(5);
 
-const PREPROCESSING_POLL_INTERVAL: Duration = Duration::from_secs(2);
+/// Preprocessing usually takes a few seconds: poll often at first, then back off.
+const PREPROCESSING_FAST_POLL_INTERVAL: Duration = Duration::from_secs(1);
+const PREPROCESSING_FAST_POLL_PERIOD: Duration = Duration::from_secs(10);
+const PREPROCESSING_SLOW_POLL_INTERVAL: Duration = Duration::from_secs(5);
 const PREPROCESSING_TIMEOUT: Duration = Duration::from_mins(30);
 
 /// How many times preprocessing is started again after failing with a retryable error.
@@ -255,6 +258,8 @@ impl FileSubmitter {
     /// Polls the file until it's `done`, finalising it again on retryable errors.
     async fn wait_for_preprocessing(&self, file_id: &Id) -> eyre::Result<FileV8> {
         let started_at = Instant::now();
+        // NOTE: restarts with each retry, which starts preprocessing over.
+        let mut preprocessing_since = started_at;
         let mut retries = 0;
 
         loop {
@@ -279,6 +284,7 @@ impl FileSubmitter {
                     );
 
                     self.finalise(file_id).await?;
+                    preprocessing_since = Instant::now();
                 }
                 (FileStatusV8::Error, Some(error)) => {
                     bail!(
@@ -304,7 +310,33 @@ impl FileSubmitter {
                 );
             }
 
-            tokio::time::sleep(PREPROCESSING_POLL_INTERVAL).await;
+            tokio::time::sleep(poll_interval(preprocessing_since.elapsed()))
+                .await;
         }
+    }
+}
+
+/// How long to wait before polling again a file preprocessing for `elapsed`.
+fn poll_interval(elapsed: Duration) -> Duration {
+    if elapsed < PREPROCESSING_FAST_POLL_PERIOD {
+        PREPROCESSING_FAST_POLL_INTERVAL
+    } else {
+        PREPROCESSING_SLOW_POLL_INTERVAL
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::poll_interval;
+    use std::time::Duration;
+
+    #[test]
+    fn polls_every_second_for_10s_then_every_5s() {
+        let secs = |s| Duration::from_secs(s);
+
+        assert_eq!(poll_interval(secs(0)), secs(1));
+        assert_eq!(poll_interval(Duration::from_millis(9_999)), secs(1));
+        assert_eq!(poll_interval(secs(10)), secs(5));
+        assert_eq!(poll_interval(secs(600)), secs(5));
     }
 }

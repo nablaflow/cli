@@ -10,6 +10,7 @@ pub fn submit_batch_in_background<F: Flavor>(
     flavor: &F,
     project: &F::Project,
     mut sims: Vec<BatchSim<F::Sim>>,
+    draft: bool,
     cancellation_token: &CancellationToken,
     tx: &mpsc::Sender<Event<F>>,
 ) {
@@ -42,7 +43,7 @@ pub fn submit_batch_in_background<F: Flavor>(
                 () = cancellation_token.cancelled() => {
                     tracing::debug!("cancellation token triggered");
                 }
-                res = flavor.submit_sim(&project, name, params, scope.progress_fn()) => {
+                res = flavor.submit_sim(&project, name, params, draft, scope.progress_fn()) => {
                     if res.is_ok() {
                         scope.commit();
                     } else {

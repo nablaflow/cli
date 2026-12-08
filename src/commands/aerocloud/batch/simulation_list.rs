@@ -115,8 +115,11 @@ impl<S: SimParams> SimulationList<'_, S> {
             SubmissionState::Error(..) => {
                 spans.push(span!(STYLE_ERROR; "(error) "));
             }
-            SubmissionState::Sent { .. } => {
+            SubmissionState::Sent { draft: false, .. } => {
                 spans.push(span!(STYLE_SUCCESS; "(sent) "));
+            }
+            SubmissionState::Sent { draft: true, .. } => {
+                spans.push(span!(STYLE_SUCCESS; "(sent as draft) "));
             }
         }
 

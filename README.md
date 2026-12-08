@@ -177,7 +177,7 @@ Follow the instructions and available commands at the bottom of the user interfa
 nf aerocloud v8 batch $directory
 ```
 
-Pass `--draft` to create drafts, which charge no credits until submitted with `nf aerocloud v8 submit-simulations`.
+Press `ctrl+d` instead of `ctrl+o` to create drafts, which charge no credits until submitted with `nf aerocloud v8 submit-simulations`.
 
 Each `params.json` takes the params of `nf aerocloud v8 create-simulation` without `mode`, `name`, `project_id` and `files`: the mode comes from the project picked in the UI, the name from the folder.
 In exploration mode, a missing `quality`, `fluid`, `fluid_speed` or `fluid_dirs` defaults to `basic`, `air`, `10` m/s and a single direction with no yaw and no pitch.

@@ -22,6 +22,9 @@ pub enum SubmissionState {
     Sent {
         id: Id,
         browser_url: Url,
+        /// Missing from states written before drafts could be created.
+        #[serde(default)]
+        draft: bool,
     },
 }
 
@@ -281,4 +284,19 @@ pub async fn geometry_files_in_dir<P: DeserializeOwned + Default>(
     files.sort_unstable_by(|a, b| a.path.cmp(&b.path));
 
     Ok(files)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SubmissionState;
+
+    #[test]
+    fn sent_states_without_draft_still_load() {
+        let state: SubmissionState = serde_json::from_str(
+            r#"{"Sent":{"id":"01a25582-f6e3-78b3-a89e-3ddc8c3d7a23","browser_url":"https://example.com"}}"#,
+        )
+        .unwrap();
+
+        assert!(matches!(state, SubmissionState::Sent { draft: false, .. }));
+    }
 }

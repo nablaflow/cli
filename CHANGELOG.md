@@ -16,7 +16,7 @@
     - `submit-simulations` submits drafts, charging their credits and starting them.
     - `delete-simulations` deletes simulations.
     - `wait-for-simulations` waits for simulations to complete.
-    - `batch` reviews and submits many simulations at once from a folder, like `v7 batch`. Each folder's `params.json` takes the params of `create-simulation` for the mode of the project picked, and parts are set up by name next to each file. `--draft` creates drafts.
+    - `batch` reviews and submits many simulations at once from a folder, like `v7 batch`. Each folder's `params.json` takes the params of `create-simulation` for the mode of the project picked, and parts are set up by name next to each file. `ctrl+d` creates drafts instead of submitting.
 
 ### Fixes
 

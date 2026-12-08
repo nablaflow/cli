@@ -393,7 +393,7 @@ async fn run_v8(
             )
             .await
         }
-        AeroCloudV8Command::Batch { draft, root_dir } => {
+        AeroCloudV8Command::Batch { root_dir } => {
             self::v8::batch::run(
                 &api_client,
                 label(config, client, api_client.workspace()).await,
@@ -402,7 +402,6 @@ async fn run_v8(
                     config,
                     api_client.workspace().clone(),
                 )?,
-                *draft,
                 root_dir.as_deref(),
             )
             .await

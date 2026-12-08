@@ -28,13 +28,11 @@ pub async fn run(
     client: &V8Client,
     workspace: WorkspaceLabel,
     submitter: &FileSubmitter,
-    draft: bool,
     root_dir: Option<&Path>,
 ) -> eyre::Result<()> {
     let flavor = V8 {
         client: client.clone(),
         submitter: submitter.clone(),
-        draft,
     };
 
     batch::run(flavor, workspace, root_dir).await
@@ -44,8 +42,6 @@ pub async fn run(
 struct V8 {
     client: V8Client,
     submitter: FileSubmitter,
-    /// Creates drafts instead of submitting simulations.
-    draft: bool,
 }
 
 impl V8 {
@@ -85,6 +81,8 @@ impl Flavor for V8 {
     type Sim = SimulationParams;
 
     const TITLE: &'static str = "AeroCloud v8";
+
+    const SUPPORTS_DRAFTS: bool = true;
 
     const PROJECT_COLUMNS: &'static [(&'static str, Constraint)] = &[
         ("Name", Constraint::Fill(1)),
@@ -137,19 +135,12 @@ impl Flavor for V8 {
         SimulationParams::from_dir(&self.client, dir).await
     }
 
-    fn submission_outcome(&self) -> &'static str {
-        if self.draft {
-            "created as drafts"
-        } else {
-            "submitted"
-        }
-    }
-
     async fn submit_sim(
         &self,
         project: &ProjectV8,
         name: String,
         sim: SimulationParams,
+        draft: bool,
         progress: ProgressFn,
     ) -> eyre::Result<Submitted> {
         // NOTE: before uploading, so that nothing is uploaded in vain.
@@ -171,10 +162,7 @@ impl Flavor for V8 {
 
         let sim = self
             .submitter
-            .create_simulation(
-                &sim.into_api_params(name, project, files)?,
-                self.draft,
-            )
+            .create_simulation(&sim.into_api_params(name, project, files)?, draft)
             .await?;
 
         Ok(Submitted {

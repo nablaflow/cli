@@ -126,17 +126,17 @@ pub trait Flavor: fmt::Debug + Clone + Send + Sync + 'static {
         dir: &Path,
     ) -> impl Future<Output = eyre::Result<Self::Sim>> + Send;
 
-    /// What submitting does to simulations, to complete e.g. `3 simulation(s) will be ...`.
-    fn submission_outcome(&self) -> &'static str {
-        "submitted"
-    }
+    /// Whether simulations can be created as drafts, which charge no credits until submitted.
+    const SUPPORTS_DRAFTS: bool = false;
 
-    /// Uploads the files of the simulation, then creates it in `project`.
+    /// Uploads the files of the simulation, then creates it in `project`, as a draft when
+    /// `draft`, which is only set with [`Self::SUPPORTS_DRAFTS`].
     fn submit_sim(
         &self,
         project: &Self::Project,
         name: String,
         sim: Self::Sim,
+        draft: bool,
         progress: ProgressFn,
     ) -> impl Future<Output = eyre::Result<Submitted>> + Send;
 
@@ -250,10 +250,13 @@ enum ActiveState {
     ConfirmExit {
         prev: Box<Self>,
     },
-    ConfirmSubmit,
+    ConfirmSubmit {
+        draft: bool,
+    },
     ReloadingSims,
     ReloadingSimsFailed(String),
     Submitting {
+        draft: bool,
         cancellation_token: CancellationToken,
         bytes_count: ByteSize,
         bytes_progress: ByteSize,
@@ -493,13 +496,16 @@ impl<F: Flavor> Batch<F> {
                             sim.dir.display()
                         );
                     }
-                    (KeyCode::Char('o'), KeyModifiers::CONTROL)
-                        if self
-                            .simulations
-                            .iter()
-                            .any(BatchSim::is_submittable) =>
+                    (KeyCode::Char(key @ ('o' | 'd')), KeyModifiers::CONTROL)
+                        if (key == 'o' || F::SUPPORTS_DRAFTS)
+                            && self
+                                .simulations
+                                .iter()
+                                .any(BatchSim::is_submittable) =>
                     {
-                        next_state = Some(ActiveState::ConfirmSubmit);
+                        next_state = Some(ActiveState::ConfirmSubmit {
+                            draft: key == 'd',
+                        });
                     }
                     (KeyCode::Char('r'), _) => {
                         if let Some(root_dir) = self.root_dir.as_ref() {
@@ -568,13 +574,16 @@ impl<F: Flavor> Batch<F> {
 
                         next_state = Some(ActiveState::ReloadingSims);
                     }
-                    (KeyCode::Char('o'), KeyModifiers::CONTROL)
-                        if self
-                            .simulations
-                            .iter()
-                            .any(BatchSim::is_submittable) =>
+                    (KeyCode::Char(key @ ('o' | 'd')), KeyModifiers::CONTROL)
+                        if (key == 'o' || F::SUPPORTS_DRAFTS)
+                            && self
+                                .simulations
+                                .iter()
+                                .any(BatchSim::is_submittable) =>
                     {
-                        next_state = Some(ActiveState::ConfirmSubmit);
+                        next_state = Some(ActiveState::ConfirmSubmit {
+                            draft: key == 'd',
+                        });
                     }
                     (KeyCode::Esc, _)
                     | (KeyCode::Char('c'), KeyModifiers::CONTROL) => {
@@ -621,48 +630,52 @@ impl<F: Flavor> Batch<F> {
                     _ => {}
                 }
             }
-            (ActiveState::ConfirmSubmit, Event::KeyPressed(key_event)) => {
-                match key_event.code {
-                    KeyCode::Char('y') => {
-                        let sims_to_submit: Vec<BatchSim<F::Sim>> = self
-                            .simulations
-                            .iter()
-                            .filter(|sim_params| sim_params.is_submittable())
-                            .cloned()
-                            .collect();
+            (
+                ActiveState::ConfirmSubmit { draft },
+                Event::KeyPressed(key_event),
+            ) => match key_event.code {
+                KeyCode::Char('y') => {
+                    let draft = *draft;
+                    let sims_to_submit: Vec<BatchSim<F::Sim>> = self
+                        .simulations
+                        .iter()
+                        .filter(|sim_params| sim_params.is_submittable())
+                        .cloned()
+                        .collect();
 
-                        let bytes_count = sims_to_submit
-                            .iter()
-                            .fold(ByteSize::default(), |acc, sim_params| {
-                                acc + sim_params.files_size()
-                            });
-
-                        let sims_count = sims_to_submit.len();
-
-                        let cancellation_token = CancellationToken::new();
-
-                        submit_batch_in_background(
-                            &self.flavor,
-                            project,
-                            sims_to_submit,
-                            &cancellation_token,
-                            tx,
-                        );
-
-                        next_state = Some(ActiveState::Submitting {
-                            cancellation_token,
-                            sims_progress: 0,
-                            sims_count,
-                            bytes_progress: ByteSize::default(),
-                            bytes_count,
+                    let bytes_count = sims_to_submit
+                        .iter()
+                        .fold(ByteSize::default(), |acc, sim_params| {
+                            acc + sim_params.files_size()
                         });
-                    }
-                    KeyCode::Char('n') => {
-                        next_state = Some(ActiveState::ViewingList);
-                    }
-                    _ => {}
+
+                    let sims_count = sims_to_submit.len();
+
+                    let cancellation_token = CancellationToken::new();
+
+                    submit_batch_in_background(
+                        &self.flavor,
+                        project,
+                        sims_to_submit,
+                        draft,
+                        &cancellation_token,
+                        tx,
+                    );
+
+                    next_state = Some(ActiveState::Submitting {
+                        draft,
+                        cancellation_token,
+                        sims_progress: 0,
+                        sims_count,
+                        bytes_progress: ByteSize::default(),
+                        bytes_count,
+                    });
                 }
-            }
+                KeyCode::Char('n') => {
+                    next_state = Some(ActiveState::ViewingList);
+                }
+                _ => {}
+            },
             (ActiveState::ReloadingSims, Event::KeyPressed(key_event))
                 if key_event.code == KeyCode::Char('q') =>
             {
@@ -715,6 +728,7 @@ impl<F: Flavor> Batch<F> {
             }
             (
                 ActiveState::Submitting {
+                    draft,
                     sims_progress,
                     sims_count,
                     bytes_count,
@@ -729,7 +743,11 @@ impl<F: Flavor> Batch<F> {
                 {
                     let state = match res {
                         Ok(Submitted { id, browser_url }) => {
-                            SubmissionState::Sent { id, browser_url }
+                            SubmissionState::Sent {
+                                id,
+                                browser_url,
+                                draft: *draft,
+                            }
                         }
                         Err(err) => {
                             // NOTE: its upload progress has been rolled back already.
@@ -803,7 +821,6 @@ impl<F: Flavor> Batch<F> {
     fn render_state_active(
         state: &ActiveState,
         project: &F::Project,
-        submission_outcome: &str,
         simulations: &[BatchSim<F::Sim>],
         sims_list_state: &mut SimulationListState,
         sim_detail_state: &mut SimulationDetailState,
@@ -854,15 +871,16 @@ impl<F: Flavor> Batch<F> {
             ActiveState::ConfirmExit { .. } => {
                 Self::render_exit_popup(area, buf);
             }
-            ActiveState::ConfirmSubmit => {
+            ActiveState::ConfirmSubmit { draft } => {
                 Self::render_submit_confirmation_popup(
                     simulations,
-                    submission_outcome,
+                    *draft,
                     area,
                     buf,
                 );
             }
             ActiveState::Submitting {
+                draft,
                 bytes_count,
                 bytes_progress,
                 sims_count,
@@ -873,6 +891,7 @@ impl<F: Flavor> Batch<F> {
                 assert!(*sims_count > 0);
 
                 Self::render_submitting(
+                    *draft,
                     *bytes_count,
                     *bytes_progress,
                     *sims_count,
@@ -1030,7 +1049,7 @@ impl<F: Flavor> Batch<F> {
 
     fn render_submit_confirmation_popup(
         simulations: &[BatchSim<F::Sim>],
-        submission_outcome: &str,
+        draft: bool,
         area: Rect,
         buf: &mut Buffer,
     ) {
@@ -1064,7 +1083,11 @@ impl<F: Flavor> Batch<F> {
                         .filter(|sim_params| sim_params.is_submittable())
                         .count(),
                 )),
-                format!(" will be {submission_outcome}."),
+                if draft {
+                    " will be created as drafts."
+                } else {
+                    " will be submitted."
+                },
             ]
             .centered(),
             line!["Are you sure you want to continue?"].centered(),
@@ -1109,17 +1132,27 @@ impl<F: Flavor> Batch<F> {
             ") reset submission state ",
         ];
 
-        let instructions_lower = line![
+        let mut instructions_lower = line![
             " (",
             span!(STYLE_ACCENT; "r"),
             ") reload from disk | (",
             span!(STYLE_ACCENT; "ctrl+o"),
             ") submit batch | (",
-            span!(STYLE_ACCENT; "l"),
-            ") logs | (",
-            span!(STYLE_ACCENT; "esc"),
-            ") quit ",
         ];
+
+        if F::SUPPORTS_DRAFTS {
+            instructions_lower.extend([
+                span!(STYLE_ACCENT; "ctrl+d"),
+                span!(") submit as drafts | ("),
+            ]);
+        }
+
+        instructions_lower.extend([
+            span!(STYLE_ACCENT; "l"),
+            span!(") logs | ("),
+            span!(STYLE_ACCENT; "esc"),
+            span!(") quit "),
+        ]);
 
         let block = Block::bordered()
             .title(Line::from(title).style(STYLE_BOLD).centered())
@@ -1146,6 +1179,7 @@ impl<F: Flavor> Batch<F> {
     }
 
     fn render_submitting(
+        draft: bool,
         bytes_count: ByteSize,
         bytes_progress: ByteSize,
         sims_count: usize,
@@ -1162,7 +1196,14 @@ impl<F: Flavor> Batch<F> {
             line![" (", span!(STYLE_ACCENT; "q"), ") stop ",].centered();
 
         Block::bordered()
-            .title(line![span!(STYLE_BOLD; " Submitting ")].centered())
+            .title(
+                line![span!(STYLE_BOLD; if draft {
+                    " Creating drafts "
+                } else {
+                    " Submitting "
+                })]
+                .centered(),
+            )
             .title_bottom(instructions)
             .border_set(border::THICK)
             .render(area, buf);
@@ -1264,7 +1305,6 @@ impl<F: Flavor> Widget for &mut Batch<F> {
                 Batch::<F>::render_state_active(
                     state,
                     project,
-                    self.flavor.submission_outcome(),
                     &self.simulations,
                     sims_list_state,
                     sim_detail_state,

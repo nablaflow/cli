@@ -117,8 +117,19 @@ impl<'a, F: Flavor> SimulationDetail<'a, F> {
                 }
             }
             SubmissionState::Sent {
-                ref browser_url, ..
+                ref browser_url,
+                draft,
+                ..
             } => {
+                if draft {
+                    lines.push(
+                        Line::from(
+                            "Created as a draft: no credits are charged until it's submitted.",
+                        )
+                        .style(STYLE_SUCCESS),
+                    );
+                }
+
                 lines.push(
                     Line::from(format!("Open in browser: {browser_url}"))
                         .style(STYLE_SUCCESS),

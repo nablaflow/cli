@@ -95,6 +95,7 @@ impl Flavor for V7 {
         project: &ProjectV7,
         name: String,
         sim: SimulationParams,
+        _draft: bool,
         progress: ProgressFn,
     ) -> eyre::Result<Submitted> {
         let model_id = match &sim.model_params {

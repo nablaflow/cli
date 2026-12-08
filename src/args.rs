@@ -726,13 +726,6 @@ Example for a project in comparison mode, whose settings come from the project:
     )]
     Batch {
         #[arg(
-            short = 'd',
-            long,
-            help = "Create drafts: no credits are charged and the simulations don't start until submitted with `nf aerocloud v8 submit-simulations`"
-        )]
-        draft: bool,
-
-        #[arg(
             required = false,
             help = "Root dir with a dir per simulation, with its files and params."
         )]

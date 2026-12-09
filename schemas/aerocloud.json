@@ -2481,42 +2481,6 @@
           "fluid_dirs": {
             "items": {
               "properties": {
-                "cd": {
-                  "description": "coefficient",
-                  "type": "number"
-                },
-                "cda": {
-                  "description": "in m²",
-                  "type": "number"
-                },
-                "cl": {
-                  "description": "coefficient",
-                  "type": "number"
-                },
-                "cla": {
-                  "description": "in m²",
-                  "type": "number"
-                },
-                "cs": {
-                  "description": "coefficient",
-                  "type": "number"
-                },
-                "csa": {
-                  "description": "in m²",
-                  "type": "number"
-                },
-                "fd": {
-                  "description": "in N",
-                  "type": "number"
-                },
-                "fl": {
-                  "description": "in N",
-                  "type": "number"
-                },
-                "fs": {
-                  "description": "in N",
-                  "type": "number"
-                },
                 "heat_transfer": {
                   "description": "in W/K",
                   "type": "number"
@@ -2525,25 +2489,183 @@
                   "description": "W/m²K",
                   "type": "number"
                 },
-                "mp": {
-                  "description": "in Nm",
-                  "type": "number"
-                },
-                "mr": {
-                  "description": "in Nm",
-                  "type": "number"
-                },
-                "my": {
-                  "description": "in Nm",
-                  "type": "number"
+                "model_aligned": {
+                  "description": "Forces and moments along the axes of the model (x, y, z), moments about the center of rotation.",
+                  "properties": {
+                    "c_m_x": {
+                      "description": "moment coefficient about x",
+                      "type": "number"
+                    },
+                    "c_m_y": {
+                      "description": "moment coefficient about y",
+                      "type": "number"
+                    },
+                    "c_m_z": {
+                      "description": "moment coefficient about z",
+                      "type": "number"
+                    },
+                    "c_x": {
+                      "description": "force coefficient along x",
+                      "type": "number"
+                    },
+                    "c_x_area": {
+                      "description": "force coefficient along x x reference area, in m²",
+                      "type": "number"
+                    },
+                    "c_y": {
+                      "description": "force coefficient along y",
+                      "type": "number"
+                    },
+                    "c_y_area": {
+                      "description": "force coefficient along y x reference area, in m²",
+                      "type": "number"
+                    },
+                    "c_z": {
+                      "description": "force coefficient along z",
+                      "type": "number"
+                    },
+                    "c_z_area": {
+                      "description": "force coefficient along z x reference area, in m²",
+                      "type": "number"
+                    },
+                    "f_x": {
+                      "description": "force along x, in N",
+                      "type": "number"
+                    },
+                    "f_y": {
+                      "description": "force along y, in N",
+                      "type": "number"
+                    },
+                    "f_z": {
+                      "description": "force along z, in N",
+                      "type": "number"
+                    },
+                    "m_x": {
+                      "description": "moment about x, in Nm",
+                      "type": "number"
+                    },
+                    "m_y": {
+                      "description": "moment about y, in Nm",
+                      "type": "number"
+                    },
+                    "m_z": {
+                      "description": "moment about z, in Nm",
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "f_x",
+                    "f_y",
+                    "f_z",
+                    "m_x",
+                    "m_y",
+                    "m_z",
+                    "c_x",
+                    "c_y",
+                    "c_z",
+                    "c_m_x",
+                    "c_m_y",
+                    "c_m_z",
+                    "c_x_area",
+                    "c_y_area",
+                    "c_z_area"
+                  ],
+                  "type": "object"
                 },
                 "pitch": {
                   "description": "in degrees",
                   "type": "number"
                 },
+                "reference_area": {
+                  "description": "area the coefficients are normalised by, in m²",
+                  "type": "number"
+                },
                 "surface_area": {
                   "description": "in m²",
                   "type": "number"
+                },
+                "wind_aligned": {
+                  "description": "Forces and moments along the wind aligned axes: drag along the wind, side horizontal and normal to it, lift normal to both. Roll, pitch and yaw moments are about the drag, side and lift axes, about the center of rotation.",
+                  "properties": {
+                    "c_drag": {
+                      "description": "drag coefficient",
+                      "type": "number"
+                    },
+                    "c_drag_area": {
+                      "description": "drag coefficient x reference area, in m²",
+                      "type": "number"
+                    },
+                    "c_lift": {
+                      "description": "lift coefficient",
+                      "type": "number"
+                    },
+                    "c_lift_area": {
+                      "description": "lift coefficient x reference area, in m²",
+                      "type": "number"
+                    },
+                    "c_pitch": {
+                      "description": "pitch coefficient",
+                      "type": "number"
+                    },
+                    "c_roll": {
+                      "description": "roll coefficient",
+                      "type": "number"
+                    },
+                    "c_side": {
+                      "description": "side coefficient",
+                      "type": "number"
+                    },
+                    "c_side_area": {
+                      "description": "side coefficient x reference area, in m²",
+                      "type": "number"
+                    },
+                    "c_yaw": {
+                      "description": "yaw coefficient",
+                      "type": "number"
+                    },
+                    "f_drag": {
+                      "description": "drag force, in N",
+                      "type": "number"
+                    },
+                    "f_lift": {
+                      "description": "lift force, in N",
+                      "type": "number"
+                    },
+                    "f_side": {
+                      "description": "side force, in N",
+                      "type": "number"
+                    },
+                    "m_pitch": {
+                      "description": "pitch moment, in Nm",
+                      "type": "number"
+                    },
+                    "m_roll": {
+                      "description": "roll moment, in Nm",
+                      "type": "number"
+                    },
+                    "m_yaw": {
+                      "description": "yaw moment, in Nm",
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "f_drag",
+                    "f_side",
+                    "f_lift",
+                    "m_roll",
+                    "m_pitch",
+                    "m_yaw",
+                    "c_drag",
+                    "c_side",
+                    "c_lift",
+                    "c_roll",
+                    "c_pitch",
+                    "c_yaw",
+                    "c_drag_area",
+                    "c_side_area",
+                    "c_lift_area"
+                  ],
+                  "type": "object"
                 },
                 "yaw": {
                   "description": "in degrees",
@@ -2553,18 +2675,9 @@
               "required": [
                 "yaw",
                 "pitch",
-                "fd",
-                "fl",
-                "fs",
-                "cd",
-                "cl",
-                "cs",
-                "cda",
-                "cla",
-                "csa",
-                "mr",
-                "my",
-                "mp",
+                "wind_aligned",
+                "model_aligned",
+                "reference_area",
                 "heat_transfer",
                 "heat_transfer_coefficient",
                 "surface_area"

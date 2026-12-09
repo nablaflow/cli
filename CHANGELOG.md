@@ -8,7 +8,7 @@
     - `create-project` creates a project with a `--profile` (cycling, automotive or generic) and a `--mode`. Projects in comparison mode take the settings their simulations share with `--comparison-settings`.
     - `delete-projects` deletes projects without simulations.
     - `list-projects` lists projects, with their profile and mode.
-    - `list-simulations` lists the simulations of a project, filtering by status, quality, fluid speed, yaw, pitch and metadata. `--show-results` shows results for each fluid direction.
+    - `list-simulations` lists the simulations of a project, filtering by status, quality, fluid speed, yaw, pitch and metadata. `--show-results` shows results for each fluid direction, with forces and moments along the wind or, with `--frame model`, along the model axes.
     - `list-files` lists uploaded files, filtering by status and whether simulations use them.
     - `delete-files` deletes files no simulation uses.
     - `create-file` uploads a file in parallel parts, then waits for its parts to be found and shows their ids.

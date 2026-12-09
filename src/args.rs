@@ -12,7 +12,7 @@ use crate::{
 };
 use bytesize::ByteSize;
 use clap::{
-    CommandFactory, FromArgMatches, Parser, Subcommand,
+    CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum,
     builder::styling::{AnsiColor, Styles},
     parser::ValueSource,
 };
@@ -626,6 +626,15 @@ Example:
         )]
         show_results: bool,
 
+        #[arg(
+            long,
+            value_enum,
+            default_value_t = ResultsFrame::Wind,
+            requires = "show_results",
+            help = "Axes of the forces and moments in the results"
+        )]
+        frame: ResultsFrame,
+
         #[arg(short = 't', long, help = "Filter by status")]
         status: Option<SimulationStatusV8>,
 
@@ -731,4 +740,14 @@ Example for a project in comparison mode, whose settings come from the project:
         )]
         root_dir: Option<PathBuf>,
     },
+}
+
+#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ResultsFrame {
+    #[value(
+        help = "Drag along the wind, side horizontal and normal to it, lift normal to both"
+    )]
+    Wind,
+    #[value(help = "Along the axes of the model (x, y, z)")]
+    Model,
 }

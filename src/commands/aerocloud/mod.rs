@@ -337,6 +337,7 @@ async fn run_v8(
         AeroCloudV8Command::ListSimulations {
             project_id,
             show_results,
+            frame,
             status,
             fluid_speed,
             quality,
@@ -348,7 +349,7 @@ async fn run_v8(
                 args,
                 &api_client,
                 project_id,
-                *show_results,
+                show_results.then_some(*frame),
                 &SimulationsFilter {
                     status: *status,
                     quality: *quality,

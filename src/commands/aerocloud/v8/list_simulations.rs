@@ -7,7 +7,7 @@ use crate::{
         },
         v8::{SimulationsFilter, V8Client},
     },
-    args::Args,
+    args::{Args, ResultsFrame},
     fmt::{NOT_AVAILABLE, link},
     utils::new_dynamic_table,
 };
@@ -19,7 +19,7 @@ pub async fn run(
     args: &Args,
     client: &V8Client,
     project_id: &Id,
-    show_results: bool,
+    show_results: Option<ResultsFrame>,
     filter: &SimulationsFilter,
 ) -> eyre::Result<()> {
     let mut all_items = vec![];
@@ -45,8 +45,8 @@ pub async fn run(
     } else {
         let project = client.projects_v8_get(project_id).await?.into_inner();
 
-        if show_results {
-            print_results_human(&project, &all_items);
+        if let Some(frame) = show_results {
+            print_results_human(&project, &all_items, frame);
         } else {
             print_human(&project, &all_items);
         }
@@ -119,7 +119,11 @@ fn print_human(project: &ProjectV8, items: &[SimulationV8]) {
     println!("{table}");
 }
 
-fn print_results_human(project: &ProjectV8, items: &[SimulationV8]) {
+fn print_results_human(
+    project: &ProjectV8,
+    items: &[SimulationV8],
+    frame: ResultsFrame,
+) {
     print_project(project);
 
     let items: Vec<(&SimulationV8, &SimulationResultsV8FluidDirsItem)> = items
@@ -135,53 +139,75 @@ fn print_results_human(project: &ProjectV8, items: &[SimulationV8]) {
         return;
     }
 
+    let frame_headers = match frame {
+        ResultsFrame::Wind => [
+            "Fd", "Fs", "Fl", "M-roll", "M-pitch", "M-yaw", "Cd", "Cs", "Cl",
+            "C-roll", "C-pitch", "C-yaw", "CdA", "CsA", "ClA",
+        ],
+        ResultsFrame::Model => [
+            "Fx", "Fy", "Fz", "Mx", "My", "Mz", "Cfx", "Cfy", "Cfz", "Cmx",
+            "Cmy", "Cmz", "CfxA", "CfyA", "CfzA",
+        ],
+    };
+
     let mut table = new_dynamic_table();
-    table.set_header(vec![
-        "Name",
-        "Quality",
-        "Yaw",
-        "Pitch",
-        "Fluid & Speed",
-        "Surface",
-        "Fd",
-        "Fl",
-        "Fs",
-        "Cd",
-        "Cl",
-        "Cs",
-        "Cda",
-        "Cla",
-        "Csa",
-        "Mr",
-        "My",
-        "Mp",
-        "Heat transfer",
-        "Heat transfer coeff",
-    ]);
+    table.set_header(
+        [
+            "Name",
+            "Quality",
+            "Yaw",
+            "Pitch",
+            "Fluid & Speed",
+            "Surface",
+            "Ref. area",
+        ]
+        .into_iter()
+        .chain(frame_headers)
+        .chain(["Heat transfer", "Heat transfer coeff"]),
+    );
 
     for (sim, res) in items {
-        table.add_row(vec![
-            sim.name.clone(),
-            format!("{}", sim.params.quality),
-            format!("{}°", res.yaw),
-            format!("{}°", res.pitch),
-            format!("{}, {} m/s", sim.params.fluid, sim.params.fluid_speed),
-            format!("{:.2} m²", res.surface_area),
-            format!("{:.2} N", res.fd),
-            format!("{:.2} N", res.fl),
-            format!("{:.2} N", res.fs),
-            format!("{:.2}", res.cd),
-            format!("{:.2}", res.cl),
-            format!("{:.2}", res.cs),
-            format!("{:.2} m²", res.cda),
-            format!("{:.2} m²", res.cla),
-            format!("{:.2} m²", res.csa),
-            format!("{:.2} Nm", res.mr),
-            format!("{:.2} Nm", res.my),
-            format!("{:.2} Nm", res.mp),
-            format!("{:.2} W/K", res.heat_transfer),
-            format!("{:.2} W/m²K", res.heat_transfer_coefficient),
-        ]);
+        let frame_cells = match frame {
+            ResultsFrame::Wind => {
+                let w = &res.wind_aligned;
+                frame_cells(
+                    [w.f_drag, w.f_side, w.f_lift],
+                    [w.m_roll, w.m_pitch, w.m_yaw],
+                    [w.c_drag, w.c_side, w.c_lift],
+                    [w.c_roll, w.c_pitch, w.c_yaw],
+                    [w.c_drag_area, w.c_side_area, w.c_lift_area],
+                )
+            }
+            ResultsFrame::Model => {
+                let m = &res.model_aligned;
+                frame_cells(
+                    [m.f_x, m.f_y, m.f_z],
+                    [m.m_x, m.m_y, m.m_z],
+                    [m.c_x, m.c_y, m.c_z],
+                    [m.c_m_x, m.c_m_y, m.c_m_z],
+                    [m.c_x_area, m.c_y_area, m.c_z_area],
+                )
+            }
+        };
+
+        table.add_row(
+            [
+                sim.name.clone(),
+                format!("{}", sim.params.quality),
+                format!("{}°", res.yaw),
+                format!("{}°", res.pitch),
+                format!("{}, {} m/s", sim.params.fluid, sim.params.fluid_speed),
+                format!("{:.2} m²", res.surface_area),
+                format!("{:.3} m²", res.reference_area),
+            ]
+            .into_iter()
+            .chain(frame_cells)
+            .chain([
+                format!("{:.2} W/K", res.heat_transfer),
+                format!("{:.2} W/m²K", res.heat_transfer_coefficient),
+            ])
+            .collect::<Vec<_>>(),
+        );
     }
 
     for col in table.column_iter_mut().skip(2) {
@@ -189,4 +215,20 @@ fn print_results_human(project: &ProjectV8, items: &[SimulationV8]) {
     }
 
     println!("{table}");
+}
+
+fn frame_cells(
+    forces: [f64; 3],
+    moments: [f64; 3],
+    force_coeffs: [f64; 3],
+    moment_coeffs: [f64; 3],
+    coeff_areas: [f64; 3],
+) -> impl Iterator<Item = String> {
+    forces
+        .into_iter()
+        .map(|v| format!("{v:.2} N"))
+        .chain(moments.into_iter().map(|v| format!("{v:.2} Nm")))
+        .chain(force_coeffs.into_iter().map(|v| format!("{v:.3}")))
+        .chain(moment_coeffs.into_iter().map(|v| format!("{v:.3}")))
+        .chain(coeff_areas.into_iter().map(|v| format!("{v:.3} m²")))
 }
